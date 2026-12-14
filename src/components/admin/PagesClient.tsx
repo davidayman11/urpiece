@@ -483,9 +483,12 @@ export default function PagesClient({
     const fd = new FormData();
     fd.append("file", file);
     fd.append("folder", "sections");
-    const res = await fetch("/api/upload", { method: "POST", body: fd });
-    const data = await res.json();
-    if (data.url) setContent((c) => ({ ...c, [field]: data.url }));
+    try {
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (data.url) setContent((c) => ({ ...c, [field]: data.url }));
+      else alert(data.error || "Upload failed");
+    } catch { alert("Upload failed (network error)"); }
     setUploading(false);
   };
 
@@ -516,16 +519,19 @@ export default function PagesClient({
   const uploadPhotos = async (files: FileList) => {
     setUploading(true);
     const added: ReviewPhotoDraft[] = [];
+    let failed = "";
     for (const file of Array.from(files)) {
       const fd = new FormData();
       fd.append("file", file);
       fd.append("folder", "sections");
       try {
         const res = await fetch("/api/upload", { method: "POST", body: fd });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (data.url) added.push({ url: data.url, caption: "", caption_ar: "" });
-      } catch { /* skip failed file */ }
+        else failed = data.error || "Upload failed";
+      } catch { failed = "Upload failed (network error)"; }
     }
+    if (failed) alert(`${failed}${added.length ? ` — ${added.length} photo(s) were uploaded.` : ""}`);
     setContent((c) => ({ ...c, photos: JSON.stringify([...parsePhotos(c.photos), ...added]) }));
     setUploading(false);
   };

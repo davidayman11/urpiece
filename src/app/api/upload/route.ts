@@ -44,7 +44,11 @@ export async function POST(req: NextRequest) {
   }
   const filename = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
-  const url = await uploadPublic(filename, body, contentType);
-
-  return NextResponse.json({ url });
+  try {
+    const url = await uploadPublic(filename, body, contentType);
+    return NextResponse.json({ url });
+  } catch (e) {
+    console.error("upload failed", e);
+    return NextResponse.json({ error: "Could not save the photo (storage error). Please try again or check the storage settings." }, { status: 500 });
+  }
 }

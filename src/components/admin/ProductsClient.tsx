@@ -136,14 +136,19 @@ export default function ProductsClient({ products: initial, categories, lowStock
   const uploadImages = async (files: FileList, forKey = "") => {
     setUploading(true);
     const urls: string[] = [];
+    let failed = "";
     for (const file of Array.from(files)) {
       const fd = new FormData();
       fd.append("file", file);
       fd.append("folder", "products");
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      const data = await res.json();
-      if (data.url) urls.push(data.url);
+      try {
+        const res = await fetch("/api/upload", { method: "POST", body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (data.url) urls.push(data.url);
+        else failed = data.error || "Upload failed";
+      } catch { failed = "Upload failed (network error)"; }
     }
+    if (failed) alert(`${failed}${urls.length ? ` — ${urls.length} photo(s) were uploaded.` : ""}`);
     setForm((f) => ({ ...f, images: [...f.images, ...urls.map((url) => ({ url, variantKeys: forKey ? [forKey] : [] }))] }));
     setUploading(false);
   };
