@@ -13,7 +13,7 @@ export default function CartPage() {
   const t = useT();
   const lang = useLang();
   const [freeMin, setFreeMin] = useState(0);
-  const [hints, setHints] = useState<{ minItems: number; minAmount: number; type: string; value: number }[]>([]);
+  const [hints, setHints] = useState<{ minItems: number; minAmount: number; type: string; value: number; giftName?: string | null; giftNameAr?: string | null }[]>([]);
   useEffect(() => {
     fetch("/api/settings/payment")
       .then((r) => r.json())
@@ -49,8 +49,29 @@ export default function CartPage() {
   // "buy N products, get X% off": tell the customer how close they are
   const itemCount = items.reduce((n, i) => n + i.quantity, 0);
   const off = (r: { type: string; value: number }) => (r.type === "FIXED" ? formatPrice(r.value) : `${r.value}%`);
-  const unlocked = hints.filter((r) => itemCount >= r.minItems && cartTotal >= r.minAmount).sort((a, b) => (b.type === "FIXED" ? b.value : (cartTotal * b.value) / 100) - (a.type === "FIXED" ? a.value : (cartTotal * a.value) / 100))[0];
-  const nextHint = hints.find((r) => itemCount < r.minItems);
+  // percent / EGP discounts that need N products keep the original message; the rest (free gift, shipping discount,
+  // amount-only discounts) get a "spend X more" message below
+  const plain = hints.filter((r) => (r.type === "PERCENT" || r.type === "FIXED") && r.minItems > 0);
+  const goals = hints.filter((r) => !((r.type === "PERCENT" || r.type === "FIXED") && r.minItems > 0));
+  const need = (r: { minAmount: number; minItems: number }) => {
+    const parts: string[] = [];
+    if (cartTotal < r.minAmount) parts.push(formatPrice(r.minAmount - cartTotal));
+    if (itemCount < r.minItems) parts.push(`${r.minItems - itemCount} ${t("cart.summary.productsWord")}`);
+    return parts.join(" + ");
+  };
+  const reached = (r: { minAmount: number; minItems: number }) => cartTotal >= r.minAmount && itemCount >= r.minItems;
+  const goalMsg = (r: (typeof hints)[number], done: boolean) => {
+    const gift = (lang === "ar" ? r.giftNameAr : null) || r.giftName || "";
+    const off = r.type === "SHIP_FIXED" || r.type === "FIXED" ? formatPrice(r.value) : `${r.value}%`;
+    const key = r.type === "GIFT" ? (done ? "cart.summary.giftUnlocked" : "cart.summary.addMoreForGift")
+      : r.type === "SHIP_PERCENT" || r.type === "SHIP_FIXED" ? (done ? "cart.summary.shipDiscountUnlocked" : "cart.summary.addMoreForShipDiscount")
+      : done ? "cart.summary.discountUnlocked" : "cart.summary.addMoreForAmountDiscount";
+    return <Txt k={key} vars={{ need: need(r), product: gift, discount: off }} />;
+  };
+  const nextGoal = goals.filter((r) => !reached(r)).sort((a, b) => (a.minAmount - cartTotal) - (b.minAmount - cartTotal))[0];
+  const doneGoals = goals.filter(reached);
+  const unlocked = plain.filter((r) => itemCount >= r.minItems && cartTotal >= r.minAmount).sort((a, b) => (b.type === "FIXED" ? b.value : (cartTotal * b.value) / 100) - (a.type === "FIXED" ? a.value : (cartTotal * a.value) / 100))[0];
+  const nextHint = plain.find((r) => itemCount < r.minItems);
   const packTotal = packagingTotal();
 
   return (
@@ -158,6 +179,8 @@ export default function CartPage() {
                       : <Txt k="cart.summary.discountUnlocked" vars={{ discount: off(unlocked!) }} />}
                   </p>
                 )}
+                {doneGoals.map((r, i) => <p key={`d${i}`} className="text-xs text-green-700">{goalMsg(r, true)}</p>)}
+                {nextGoal && <p className="text-xs text-[#8A7A4A]">{goalMsg(nextGoal, false)}</p>}
                 {freeMin > 0 && (
                   <p className={`text-xs ${cartTotal >= freeMin ? "text-green-700" : "text-[#8A7E6E]"}`}>
                     {cartTotal >= freeMin

@@ -6,6 +6,7 @@ import AdminLayout from "@/components/admin/AdminLayout";
 import DashboardClient from "@/components/admin/DashboardClient";
 import { formatPrice } from "@/lib/utils";
 import LowStockCard from "@/components/admin/LowStockCard";
+import StorageUsageCard from "@/components/admin/StorageUsageCard";
 import { getLowStock } from "@/lib/low-stock";
 
 export const dynamic = "force-dynamic";
@@ -92,6 +93,7 @@ export default async function DashboardPage() {
     <AdminLayout>
       <DashboardClient data={data} />
       <LowStockCard items={lowStock.items} threshold={lowStock.threshold} />
+      <StorageUsageCard />
     </AdminLayout>
   );
 }

@@ -25,5 +25,11 @@ export const cartTexts: TextDef[] = [
   { key: "reco.title", group: G, label: "Recommended for you — heading", default: "Recommended for you" },
   { key: "reco.subtitle", group: G, label: "Recommended for you — small line above the heading", default: "Picked from what you looked at" },
   { key: "cart.summary.addMoreForDiscount", group: G, label: "Cart — Add more products for a discount message ({n} = how many more, {discount} = e.g. 25%)", default: "Add {n} more to get {discount} off" },
+  { key: "cart.summary.productsWord", group: G, label: "Cart — the word for 'products' in 'Add 2 products more'", default: "products" },
+  { key: "cart.summary.addMoreForGift", group: G, label: "Cart — Add more to get a free gift ({need} = amount or products, {product} = the gift)", default: "Add {need} more to get a free {product}" },
+  { key: "cart.summary.giftUnlocked", group: G, label: "Cart — Free gift unlocked ({product} = the gift)", default: "You've unlocked a free {product}!" },
+  { key: "cart.summary.addMoreForShipDiscount", group: G, label: "Cart — Add more for a shipping discount ({need}, {discount})", default: "Add {need} more to get {discount} off shipping" },
+  { key: "cart.summary.shipDiscountUnlocked", group: G, label: "Cart — Shipping discount unlocked ({discount})", default: "You've unlocked {discount} off shipping!" },
+  { key: "cart.summary.addMoreForAmountDiscount", group: G, label: "Cart — Add more for a discount ({need}, {discount})", default: "Add {need} more to get {discount} off" },
   { key: "cart.summary.discountUnlocked", group: G, label: "Cart — Discount unlocked message ({discount} = e.g. 25%)", default: "You've unlocked {discount} off your order!" },
 ];
