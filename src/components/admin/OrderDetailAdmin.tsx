@@ -86,6 +86,15 @@ export default function OrderDetailAdmin({ order: initial }: { order: Order }) {
   const [newStatus, setNewStatus] = useState(initial.status);
   const [loading, setLoading] = useState<string | null>(null);
 
+  const deleteOrder = async () => {
+    if (!confirm(`Delete order ${order.orderNumber} permanently?\n\nThis cannot be undone.`)) return;
+    setLoading("delete");
+    const res = await fetch(`/api/admin/orders/${order.id}`, { method: "DELETE" });
+    setLoading(null);
+    if (res.ok) router.push("/admin/orders");
+    else { const d = await res.json().catch(() => ({})); alert(d.error || "Could not delete the order"); }
+  };
+
   const act = async (action: string, extra: Record<string, unknown> = {}) => {
     setLoading(action);
     const res = await fetch(`/api/admin/orders/${order.id}`, {
@@ -228,6 +237,19 @@ export default function OrderDetailAdmin({ order: initial }: { order: Order }) {
                 Update
               </button>
             </div>
+          </div>
+
+          {/* Delete */}
+          <div className="bg-white rounded-lg p-5 border border-red-100">
+            <h2 className="font-medium text-red-700 mb-2">Delete order</h2>
+            <p className="text-xs text-gray-500 mb-3">Removes this order for good (for example rejected, unpaid or test orders). It cannot be undone.</p>
+            <button
+              onClick={deleteOrder}
+              disabled={loading === "delete"}
+              className="px-4 py-2 bg-red-600 text-white rounded text-sm hover:bg-red-700 disabled:opacity-60"
+            >
+              {loading === "delete" ? "Deleting…" : "Delete this order"}
+            </button>
           </div>
 
           {/* Notes */}

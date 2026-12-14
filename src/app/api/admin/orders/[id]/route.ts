@@ -14,6 +14,22 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   return NextResponse.json(order);
 }
 
+/** Permanently delete an order (rejected, unpaid, cancelled, test... any). Items, notes and history go with it. */
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { error } = await requireAdmin();
+  if (error) return error;
+  const { id } = await params;
+  const order = await prisma.order.findUnique({ where: { id } });
+  if (!order) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const ops = [prisma.order.delete({ where: { id } })];
+  // give back the promo-code use this order had counted
+  if (order.promoCodeId) {
+    ops.push(prisma.promoCode.updateMany({ where: { id: order.promoCodeId, usedCount: { gt: 0 } }, data: { usedCount: { decrement: 1 } } }) as never);
+  }
+  await prisma.$transaction(ops);
+  return NextResponse.json({ ok: true });
+}
+
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { error } = await requireAdmin();
   if (error) return error;

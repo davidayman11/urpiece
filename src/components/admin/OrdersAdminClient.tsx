@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/utils";
 import { format } from "date-fns";
 
@@ -30,6 +31,8 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export default function OrdersAdminClient({ orders }: { orders: Order[] }) {
+  const router = useRouter();
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [from, setFrom] = useState("");
@@ -40,6 +43,15 @@ export default function OrdersAdminClient({ orders }: { orders: Order[] }) {
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
   }).toString()}`;
+
+  const deleteOrder = async (o: Order) => {
+    if (!confirm(`Delete order ${o.orderNumber} (${o.customerName}) permanently?\n\nThis cannot be undone.`)) return;
+    setDeleting(o.id);
+    const res = await fetch(`/api/admin/orders/${o.id}`, { method: "DELETE" });
+    setDeleting(null);
+    if (res.ok) router.refresh();
+    else { const d = await res.json().catch(() => ({})); alert(d.error || "Could not delete the order"); }
+  };
 
   const filtered = orders.filter((o) => {
     const matchSearch =
@@ -144,6 +156,13 @@ export default function OrdersAdminClient({ orders }: { orders: Order[] }) {
                     <Link href={`/admin/orders/${order.id}`} className="text-xs text-[#A8975E] hover:underline">
                       View →
                     </Link>
+                    <button
+                      onClick={() => deleteOrder(order)}
+                      disabled={deleting === order.id}
+                      className="ml-3 text-xs text-red-500 hover:underline disabled:opacity-50"
+                    >
+                      {deleting === order.id ? "Deleting…" : "Delete"}
+                    </button>
                   </td>
                 </tr>
               ))
