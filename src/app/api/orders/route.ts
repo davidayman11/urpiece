@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
       price: l.unitPrice,
       costPrice: l.costPrice,
       quantity: l.quantity,
-      bundleName: l.bundleName || null,
+      bundleName: l.gift ? "Free gift" : l.bundleName || null,
       packagingName: l.packagingNameEn || null,
       packagingPrice: l.packagingPrice || 0,
     }));

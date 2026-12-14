@@ -10,6 +10,7 @@ import Link from "next/link";
 
 interface OrderItem {
   id: string;
+  image?: string;
   productName: string;
   variantName?: string;
   bundleName?: string | null;
@@ -191,8 +192,11 @@ export default function OrderDetailAdmin({ order: initial }: { order: Order }) {
             <h2 className="font-medium text-gray-700 mb-4">Order Items</h2>
             <div className="space-y-3">
               {order.items.map((item) => (
-                <div key={item.id} className="flex justify-between items-start py-3 border-b border-gray-50 last:border-0">
-                  <div>
+                <div key={item.id} className="flex gap-3 justify-between items-start py-3 border-b border-gray-50 last:border-0">
+                  <div className="relative w-14 h-[4.5rem] shrink-0 rounded bg-gray-100 overflow-hidden">
+                    {item.image && <Image src={item.image} alt={item.productName} fill sizes="56px" className="object-cover" />}
+                  </div>
+                  <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-800">{item.productName}</p>
                     {item.variantName && <p className="text-xs text-gray-500">{item.variantName}</p>}
                     {item.bundleName && <p className="text-[11px] text-[#A8975E]">🎁 Part of bundle: {item.bundleName}</p>}

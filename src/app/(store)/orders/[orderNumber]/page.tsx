@@ -13,7 +13,7 @@ import { getLang } from "@/lib/lang-server";
 import { L } from "@/lib/localize";
 import { fmtDate } from "@/lib/format-date";
 import CopyButton from "@/components/store/CopyButton";
-import { coverImage } from "@/lib/product-images";
+import { orderItemImage } from "@/lib/product-images";
 
 import { Txt } from "@/components/store/TextsProvider";
 export const dynamic = "force-dynamic";
@@ -42,7 +42,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
   const order = await prisma.order.findUnique({
     where: { orderNumber },
     include: {
-      items: { include: { product: { select: { images: true, slug: true, nameAr: true, variants: { select: { images: true } } } }, variant: { select: { nameAr: true } } } },
+      items: { include: { product: { select: { images: true, slug: true, nameAr: true, variants: { select: { images: true } } } }, variant: { select: { nameAr: true, images: true } } } },
       statusHistory: { orderBy: { createdAt: "desc" } },
     },
   });
@@ -131,11 +131,11 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               <h2 className={heading}><Txt k="orders.detail.items" /></h2>
               <div className="divide-y divide-[#EDE6D4]">
                 {order.items.map((item) => {
-                  const img = coverImage(item.product?.images || "[]", item.product?.variants || []);
+                  const img = orderItemImage(item.product, item.variant);
                   return (
                     <div key={item.id} className="flex gap-4 py-4 first:pt-0 last:pb-0">
                       <div className="relative w-16 h-20 shrink-0 bg-[#EDE6D4] overflow-hidden">
-                        {img && <Image src={img} alt={L(lang, item.productName, item.product?.nameAr)} fill className="object-cover" />}
+                        {img && <Image src={img} alt={L(lang, item.productName, item.product?.nameAr)} fill sizes="64px" className="object-cover" />}
                       </div>
                       <div className="flex-1 min-w-0">
                         <Link href={`/product/${item.product?.slug}`} className="font-serif text-base text-[#1C1711] hover:text-[#8A7A4A] transition-colors">

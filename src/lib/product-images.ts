@@ -28,6 +28,16 @@ export function coverImage(productImages: string, variants: { images?: string }[
   return "";
 }
 
+/** The photo of the exact variant that was ordered (its own first), else the product's cover photo. */
+export function orderItemImage(
+  product?: { images?: string | null; variants?: { images?: string }[] } | null,
+  variant?: { images?: string | null } | null
+): string {
+  const own = parseImgs(variant?.images)[0];
+  if (own) return own;
+  return coverImage(product?.images || "[]", product?.variants || []);
+}
+
 /**
  * The admin form sends photos as { url, variantKeys: string[] }. An empty list = shown for every variant,
  * otherwise the photo belongs to the named variants (existing variant id, or a temporary key for a new one).

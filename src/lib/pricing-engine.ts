@@ -61,6 +61,8 @@ export interface QuoteLine {
   packagingName?: string;
   packagingNameEn?: string;
   packagingPrice: number;
+  /** a free gift added by a "free gift" discount (price 0) */
+  gift?: boolean;
 }
 
 export interface Quote {
@@ -78,6 +80,9 @@ export interface Quote {
   promoMessage: string | null;
   /** the entered code only works for signed-in customers */
   promoNeedsLogin: boolean;
+  /** a discount on the shipping fee (order reached a certain amount); shippingFee is already reduced by it */
+  shippingDiscount: number;
+  shippingRuleName: string | null;
   /** ruleDiscount + promoDiscount (stored on the order) */
   discount: number;
   shippingFee: number;
@@ -96,6 +101,8 @@ export interface Quote {
     allowFull: boolean;
     addShipping: boolean;
   };
+  /** the free gift this order gets (if any) */
+  gift: { name: string; productName: string; variantName: string } | null;
   /** Human labels of the discounts that ended up applied */
   applied: string[];
 }
@@ -232,6 +239,13 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     (r) => (!r.startsAt || r.startsAt <= now) && (!r.endsAt || r.endsAt >= now)
   );
 
+  // ---- free-gift rules: the gift must be active and in stock (on top of what's already in the cart)
+  const giftRules = activeRules.filter((r) => r.type === "GIFT" && r.giftVariantId);
+  const giftVariants = giftRules.length
+    ? await prisma.variant.findMany({ where: { id: { in: giftRules.map((r) => r.giftVariantId as string) }, isActive: true }, include: { product: true } })
+    : [];
+  const inCart = (variantId: string) => baseLines.filter((b) => b.v.id === variantId).reduce((s, b) => s + b.quantity, 0);
+
   const build = (o: Opts) => {
     const lines: QuoteLine[] = baseLines.map(({ v, quantity, fixedUnit, bundleName, packs: chosenPacks }) => {
       const unitPrice = fixedUnit !== undefined ? fixedUnit : o.sale ? productSalePrice(v.price, v.product) : v.price;
@@ -265,9 +279,26 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     let ruleDiscount = 0;
     let ruleName: string | null = null;
     let ruleNameEn: string | null = null;
+    let gift: Quote["gift"] = null;
     if (o.rule) {
       const itemCount = lines.reduce((s, l) => s + l.quantity, 0);
+      // free gift: the qualifying rule with the highest requirement wins (one gift per order)
+      const gr = giftRules
+        .filter((r) => subtotal >= r.minAmount && !(r.minItems > 0 && itemCount < r.minItems))
+        .sort((a, b) => b.minAmount - a.minAmount)
+        .map((r) => ({ r, v: giftVariants.find((x) => x.id === r.giftVariantId) }))
+        .find((x) => x.v && x.v.inventory >= inCart(x.v.id) + 1);
+      if (gr && gr.v) {
+        const v = gr.v;
+        lines.push({
+          variantId: v.id, productId: v.productId, productName: v.product.name, variantName: v.name,
+          quantity: 1, listPrice: v.price, unitPrice: 0, costPrice: v.costPrice, inventory: v.inventory,
+          packaging: [], packagingPrice: 0, gift: true,
+        });
+        gift = { name: L(input.lang ?? "en", gr.r.name, gr.r.nameAr), productName: v.product.name, variantName: v.name };
+      }
       for (const r of activeRules) {
+        if (r.type === "GIFT" || r.type === "SHIP_PERCENT" || r.type === "SHIP_FIXED") continue;
         if (subtotal < r.minAmount) continue;
         if (r.minItems > 0 && itemCount < r.minItems) continue; // e.g. "buy 5 pieces, get 25% off"
         const d = Math.min(subtotal, r.type === "FIXED" ? r.value : (subtotal * r.value) / 100);
@@ -290,10 +321,25 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
 
     const after = round(subtotal - ruleDiscount - promoDiscount);
     const freeShippingApplied = o.freeShip && freeMin > 0 && after >= freeMin && cityFee > 0;
-    const shippingFee = freeShippingApplied ? 0 : cityFee;
+    // "orders over N get a discount on shipping" rules: the biggest saving wins
+    let shippingDiscount = 0;
+    let shippingRuleName: string | null = null;
+    let shippingRuleNameEn: string | null = null;
+    if (o.rule && !freeShippingApplied && cityFee > 0) {
+      const itemCount2 = lines.reduce((s, l) => s + l.quantity, 0);
+      for (const r of activeRules) {
+        if (r.type !== "SHIP_PERCENT" && r.type !== "SHIP_FIXED") continue;
+        if (after < r.minAmount || (r.minItems > 0 && itemCount2 < r.minItems)) continue;
+        const d = round(Math.min(cityFee, r.type === "SHIP_FIXED" ? r.value : (cityFee * r.value) / 100));
+        if (d > shippingDiscount) { shippingDiscount = d; shippingRuleName = L(input.lang ?? "en", r.name, r.nameAr); shippingRuleNameEn = r.name; }
+      }
+    }
+    const shippingFee = freeShippingApplied ? 0 : round(cityFee - shippingDiscount);
     const total = round(after + shippingFee + packagingTotal);
-    const savings = round(listSubtotal + cityFee - total);
-    return { lines, subtotal, packagingTotal, listSubtotal, ruleDiscount, ruleName, ruleNameEn, promoDiscount, promoNote, shippingFee, freeShippingApplied, total, savings };
+    // a free gift counts as savings (its normal price) when comparing discounts in "only the best one" mode
+    const giftValue = lines.filter((l) => l.gift).reduce((s, l) => s + l.listPrice * l.quantity, 0);
+    const savings = round(listSubtotal + giftValue + cityFee - total);
+    return { lines, subtotal, packagingTotal, listSubtotal, ruleDiscount, ruleName, ruleNameEn, gift, shippingDiscount, shippingRuleName, shippingRuleNameEn, promoDiscount, promoNote, shippingFee, freeShippingApplied, total, savings };
   };
 
   let opts: Opts;
@@ -329,13 +375,15 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   const applied: string[] = [];
   const saved = (pred: (l: QuoteLine) => boolean) =>
     round(r.lines.filter(pred).reduce((s, l) => s + (l.listPrice - l.unitPrice) * l.quantity, 0));
-  const saleSavings = opts.sale ? saved((l) => !l.bundleName) : 0;
-  const bundleSavings = saved((l) => !!l.bundleName);
+  const saleSavings = opts.sale ? saved((l) => !l.bundleName && !l.gift) : 0;
+  const bundleSavings = saved((l) => !!l.bundleName && !l.gift);
   if (bundleSavings > 0) applied.push("Bundle savings");
   if (saleSavings > 0) applied.push("Sale prices");
   if (r.ruleDiscount > 0 && r.ruleName) applied.push(r.ruleNameEn || r.ruleName);
+  if (r.gift) applied.push(`Free gift: ${r.gift.productName}`);
   if (r.promoDiscount > 0 && promo) applied.push(`Promo ${promo.code}`);
   if (r.freeShippingApplied) applied.push("Free shipping");
+  if (r.shippingDiscount > 0) applied.push(r.shippingRuleNameEn || "Shipping discount");
 
   // ---- deposit: matched on the order amount WITHOUT shipping (after discounts)
   const orderAmount = round(r.subtotal - r.ruleDiscount - r.promoDiscount);
@@ -367,6 +415,8 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     promoDiscount: r.promoDiscount,
     promoMessage,
     promoNeedsLogin,
+    shippingDiscount: r.shippingDiscount,
+    shippingRuleName: r.shippingDiscount > 0 ? r.shippingRuleName : null,
     discount: round(r.ruleDiscount + r.promoDiscount),
     shippingFee: r.shippingFee,
     freeShippingApplied: r.freeShippingApplied,
@@ -374,6 +424,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     total: r.total,
     mode,
     deposit,
+    gift: r.gift,
     applied,
   };
 }

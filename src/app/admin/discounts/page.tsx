@@ -12,12 +12,19 @@ export const metadata = { title: "Discounts" };
 export default async function DiscountsPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/admin/login");
-  const [settings, rules, activePromos, salesCount] = await Promise.all([
+  const [settings, rules, activePromos, salesCount, giftVariants] = await Promise.all([
     prisma.paymentSettings.findFirst(),
     prisma.discountRule.findMany({ orderBy: { minAmount: "asc" } }),
     prisma.promoCode.count({ where: { isActive: true } }),
     prisma.product.count({ where: { salePercent: { gt: 0 } } }),
+    prisma.variant.findMany({ where: { isActive: true, product: { isActive: true } }, include: { product: { select: { name: true } } }, orderBy: { product: { name: "asc" } } }),
   ]);
+  const giftOptions = giftVariants.map((v) => ({
+    id: v.id,
+    label: `${v.product.name}${v.name && v.name !== "Default" ? ` — ${v.name}` : ""}`,
+    stock: v.inventory,
+    price: v.price,
+  }));
   return (
     <AdminLayout>
       <DiscountsClient
@@ -28,6 +35,7 @@ export default async function DiscountsPage() {
           freeShippingMin: settings?.freeShippingMin ?? null,
         }}
         rules={rules}
+        giftOptions={giftOptions}
         activePromos={activePromos}
         salesCount={salesCount}
       />

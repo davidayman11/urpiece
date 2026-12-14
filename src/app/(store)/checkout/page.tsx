@@ -727,6 +727,18 @@ export default function CheckoutPage() {
                       <span>−{formatPrice(quote.ruleDiscount)}</span>
                     </div>
                   )}
+                  {quote && quote.shippingDiscount > 0 && (
+                    <div className="flex justify-between text-sm text-green-700">
+                      <span>{quote.shippingRuleName}</span>
+                      <span>−{formatPrice(quote.shippingDiscount)}</span>
+                    </div>
+                  )}
+                  {quote?.gift && (
+                    <div className="flex justify-between text-sm text-green-700">
+                      <span>🎁 {quote.gift.name}: {quote.gift.productName}{quote.gift.variantName && quote.gift.variantName !== "Default" ? ` (${quote.gift.variantName})` : ""}</span>
+                      <span>{lang === "ar" ? "مجاناً" : "FREE"}</span>
+                    </div>
+                  )}
                   {promoData && (
                     <div className="flex justify-between text-sm text-green-700">
                       <span><Txt k="checkout.confirm.promo" vars={{ code: promoData.code }} /></span>
@@ -796,6 +808,18 @@ export default function CheckoutPage() {
                 <div className="flex justify-between text-green-700">
                   <span className="truncate mr-2">{quote.ruleName || <Txt k="checkout.confirm.discount" />}</span>
                   <span className="shrink-0">−{formatPrice(quote.ruleDiscount)}</span>
+                </div>
+              )}
+              {quote && quote.shippingDiscount > 0 && (
+                <div className="flex justify-between text-green-700">
+                  <span className="truncate mr-2">{quote.shippingRuleName}</span>
+                  <span className="shrink-0">−{formatPrice(quote.shippingDiscount)}</span>
+                </div>
+              )}
+              {quote?.gift && (
+                <div className="flex justify-between text-green-700">
+                  <span className="truncate mr-2">🎁 {quote.gift.productName}</span>
+                  <span className="shrink-0">{lang === "ar" ? "مجاناً" : "FREE"}</span>
                 </div>
               )}
               {promoData && (
