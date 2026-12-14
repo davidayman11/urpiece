@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin-auth";
-import { after } from "next/server";
-import { notifyOrder, MAIL_STATUSES } from "@/lib/mailer";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { error } = await requireAdmin();
@@ -52,7 +50,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         data: { orderId: id, status: "CONFIRMED", note: "Payment verified by admin" },
       }),
     ]);
-    after(() => notifyOrder(id, "CONFIRMED"));
     return NextResponse.json({ ok: true });
   }
 
@@ -66,7 +63,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         data: { orderId: id, status: "PAYMENT_REJECTED", note: rejectionReason },
       }),
     ]);
-    after(() => notifyOrder(id, "PAYMENT_REJECTED"));
     return NextResponse.json({ ok: true });
   }
 
@@ -75,7 +71,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       prisma.order.update({ where: { id }, data: { status } }),
       prisma.orderStatusHistory.create({ data: { orderId: id, status, note: note || undefined } }),
     ]);
-    if (status !== order.status && MAIL_STATUSES[status]) after(() => notifyOrder(id, MAIL_STATUSES[status]));
     return NextResponse.json({ ok: true });
   }
 

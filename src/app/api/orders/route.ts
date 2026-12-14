@@ -3,7 +3,6 @@ import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { generateOrderNumber } from "@/lib/utils";
 import { uploadPublic } from "@/lib/storage";
-import { notifyOrder } from "@/lib/mailer";
 import { quoteOrder, QuoteError } from "@/lib/pricing-engine";
 import { parseFieldModes, parseCustomFields } from "@/lib/checkout-fields";
 import { getCustomer } from "@/lib/customer-auth";
@@ -228,7 +227,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    after(() => notifyOrder(order.id, "RECEIVED"));
     after(() =>
       pushToAdmins({
         title: "New order " + order.orderNumber,
