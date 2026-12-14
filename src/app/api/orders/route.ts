@@ -2,7 +2,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { generateOrderNumber } from "@/lib/utils";
-import { put } from "@vercel/blob";
+import { uploadPublic } from "@/lib/storage";
 import { quoteOrder, QuoteError } from "@/lib/pricing-engine";
 import { parseFieldModes, parseCustomFields } from "@/lib/checkout-fields";
 import { getCustomer } from "@/lib/customer-auth";
@@ -103,8 +103,7 @@ export async function POST(req: NextRequest) {
     if (screenshot) {
       const ext = screenshot.type === "image/png" ? "png" : "jpg";
       const filename = `payments/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-      const blob = await put(filename, screenshot, { access: "public" });
-      screenshotPath = blob.url;
+      screenshotPath = await uploadPublic(filename, screenshot, screenshot.type);
     }
 
     const orderName = name?.trim() || account?.name || "Guest";

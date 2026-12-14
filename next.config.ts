@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+const r2Host = process.env.R2_PUBLIC_URL ? new URL(process.env.R2_PUBLIC_URL).hostname : null;
+
 const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
@@ -11,6 +13,8 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "*.public.blob.vercel-storage.com",
       },
+      { protocol: "https" as const, hostname: "res.cloudinary.com" },
+      ...(r2Host ? [{ protocol: "https" as const, hostname: r2Host }] : []),
     ],
   },
   turbopack: {

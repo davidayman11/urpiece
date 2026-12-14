@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { put } from "@vercel/blob";
+import { uploadPublic } from "@/lib/storage";
 import sharp from "sharp";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   }
   const filename = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
-  const blob = await put(filename, body, { access: "public", contentType });
+  const url = await uploadPublic(filename, body, contentType);
 
-  return NextResponse.json({ url: blob.url });
+  return NextResponse.json({ url });
 }
