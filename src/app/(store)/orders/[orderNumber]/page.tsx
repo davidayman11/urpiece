@@ -155,6 +155,19 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               </div>
             </div>
 
+            {parseJson<string[]>(order.customerPhotos, []).length > 0 && (
+              <div className={card}>
+                <h2 className={heading}><Txt k="orders.detail.photos" /></h2>
+                <div className="flex flex-wrap gap-3">
+                  {parseJson<string[]>(order.customerPhotos, []).map((u) => (
+                    <a key={u} href={u} target="_blank" rel="noreferrer" className="relative w-24 h-24 border border-[#E0D6BD] overflow-hidden block">
+                      <Image src={u} alt="" fill sizes="96px" className="object-cover" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {order.statusHistory.length > 0 && (
               <div className={card}>
                 <h2 className={heading}><Txt k="orders.detail.history" /></h2>

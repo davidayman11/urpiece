@@ -22,6 +22,7 @@ export const ordersTexts: TextDef[] = [
   { key: "orders.detail.yourOrder", group: O, label: "Order page — small heading", default: "Your order" },
   { key: "orders.detail.placed", group: O, label: "Order page — placed on ({date} = date)", default: "Placed {date}" },
   { key: "orders.detail.reason", group: O, label: "Order page — rejection reason ({reason})", default: "Reason: {reason}" },
+  { key: "orders.detail.photos", group: O, label: "Order page — photos you attached heading", default: "Your photos" },
   { key: "orders.detail.items", group: O, label: "Order page — Items heading", default: "Items" },
   { key: "orders.detail.bundle", group: O, label: "Order page — bundle label ({name} = bundle name)", default: "Bundle · {name}" },
   { key: "orders.detail.history", group: O, label: "Order page — Order history heading", default: "Order history" },

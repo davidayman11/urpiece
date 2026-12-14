@@ -140,6 +140,8 @@ model Order {
   rejectionReason   String?
   adminNotes        String?
   customerNote      String?
+  /// photos the customer attached to the order (JSON list of links)
+  customerPhotos    String              @default("[]")
   customData        String              @default("{}")
   accessToken       String?
   paymentType       String              @default("FULL")

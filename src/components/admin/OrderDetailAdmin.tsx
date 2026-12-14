@@ -48,6 +48,7 @@ interface Order {
   rejectionReason?: string;
   adminNotes?: string;
   customerNote?: string;
+  customerPhotos?: string;
   customData?: string;
   subtotal: number;
   discount: number;
@@ -293,6 +294,18 @@ export default function OrderDetailAdmin({ order: initial }: { order: Order }) {
               <div className="mt-4 pt-4 border-t border-gray-50">
                 <p className="text-xs text-gray-400 mb-1">Customer Note</p>
                 <p className="text-sm text-gray-600 whitespace-pre-wrap bg-amber-50 border border-amber-100 rounded p-2">{order.customerNote}</p>
+              </div>
+            )}
+            {parseJson<string[]>(order.customerPhotos || "[]", []).length > 0 && (
+              <div className="mt-4 pt-4 border-t border-gray-50">
+                <p className="text-xs text-gray-400 mb-2">Photos from the customer (click to open full size)</p>
+                <div className="flex flex-wrap gap-2">
+                  {parseJson<string[]>(order.customerPhotos || "[]", []).map((u) => (
+                    <a key={u} href={u} target="_blank" rel="noreferrer" className="relative w-24 h-24 rounded border border-gray-200 overflow-hidden block">
+                      <Image src={u} alt="Customer photo" fill sizes="96px" className="object-cover" />
+                    </a>
+                  ))}
+                </div>
               </div>
             )}
             {Object.entries(parseJson<Record<string, string>>(order.customData || "{}", {})).map(([k, v]) => (

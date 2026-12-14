@@ -132,6 +132,11 @@ export const checkoutTexts: TextDef[] = [
   { key: "checkout.guest.signIn", group: "Checkout", label: "Guest banner — sign in link", default: "Sign in" },
   { key: "checkout.msg.emailInvalid", group: "Checkout — messages", label: "Order error — email is not valid", default: "Enter a valid email address" },
   { key: "checkout.note.label", group: "Checkout", label: "Order note — field label", default: "Order note" },
+  { key: "checkout.photos.label", group: "Checkout", label: "Order photos — field label", default: "Attach photos" },
+  { key: "checkout.photos.hint", group: "Checkout", label: "Order photos — hint", default: "Up to 3 photos, for example a gift card design or a reference picture." },
+  { key: "checkout.photos.add", group: "Checkout", label: "Order photos — add button", default: "+ Add photo" },
+  { key: "checkout.photos.invalid", group: "Checkout", label: "Order photos — wrong file message", default: "Photos only (JPG, PNG, WebP), up to 10 MB each." },
+  { key: "checkout.photos.remove", group: "Checkout", label: "Order photos — remove button", default: "Remove" },
   { key: "checkout.note.placeholder", group: "Checkout", label: "Order note — placeholder", default: "Any special requests or instructions for your order…" },
   { key: "checkout.msg.bundlePickCount", group: "Checkout — messages", label: "Quote — wrong number of products chosen in a build-your-own bundle", default: "Choose between {min} and {max} products for \"{name}\"" },
 ];

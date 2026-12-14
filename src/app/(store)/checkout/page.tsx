@@ -47,6 +47,14 @@ export default function CheckoutPage() {
   const [shotError, setShotError] = useState(false);
   const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
   const [customerNote, setCustomerNote] = useState("");
+  const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
+  const [photoError, setPhotoError] = useState(false);
+  const addPhotos = (list: FileList | null) => {
+    if (!list) return;
+    const ok = Array.from(list).filter((f) => ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(f.type) && f.size <= 10 * 1024 * 1024);
+    setPhotoError(ok.length < list.length);
+    setPhotos((cur) => [...cur, ...ok.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 3));
+  };
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
@@ -202,6 +210,7 @@ export default function CheckoutPage() {
       fd.append("items", JSON.stringify(items));
       fd.append("custom", JSON.stringify(customValues));
       if (customerNote.trim()) fd.append("customerNote", customerNote.trim());
+      photos.forEach((p) => fd.append("photos", p.file));
       if (quote?.promoCode) fd.append("promoCode", quote.promoCode);
       fd.append("saveAddress", saveAddress && selectedAddr === "new" ? "1" : "0");
       fd.append("paymentOption", usingDeposit ? "deposit" : "full");
@@ -525,6 +534,37 @@ export default function CheckoutPage() {
                     placeholder={t("checkout.note.placeholder")}
                     className="w-full border border-[#CFC4A6] bg-white px-4 py-3 text-sm text-[#1C1711] placeholder:text-[#A59C88] outline-none hover:border-[#B8AB85] focus:border-[#A8975E] focus:ring-2 focus:ring-[#A8975E]/20 transition-all resize-none"
                   />
+                </div>
+
+                {/* Photos for the order */}
+                <div>
+                  <label className="block text-xs tracking-widest uppercase text-[#A8975E] mb-2">
+                    <Txt k="checkout.photos.label" /> <span className="normal-case tracking-normal text-[#C4B8A0]"><Txt k="checkout.fields.optional" /></span>
+                  </label>
+                  <p className="text-xs text-[#8A7E6E] mb-3"><Txt k="checkout.photos.hint" /></p>
+                  <div className="flex flex-wrap gap-3">
+                    {photos.map((p, i) => (
+                      <div key={p.url} className="relative w-20 h-20 border border-[#CFC4A6] bg-white overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={p.url} alt="" className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          aria-label={t("checkout.photos.remove")}
+                          onClick={() => setPhotos((cur) => cur.filter((_, j) => j !== i))}
+                          className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white text-xs leading-5"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                    {photos.length < 3 && (
+                      <label className="w-20 h-20 border border-dashed border-[#CFC4A6] bg-white text-[#A8975E] text-[11px] text-center flex items-center justify-center cursor-pointer hover:border-[#A8975E] px-1">
+                        <Txt k="checkout.photos.add" />
+                        <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
+                      </label>
+                    )}
+                  </div>
+                  {photoError && <p className="text-xs text-[#9A3328] mt-2"><Txt k="checkout.photos.invalid" /></p>}
                 </div>
 
                 {/* Promo */}

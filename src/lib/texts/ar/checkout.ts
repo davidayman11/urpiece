@@ -131,6 +131,11 @@ export const arCheckout: Record<string, string> = {
   "checkout.guest.signIn": "تسجيل الدخول",
   "checkout.msg.emailInvalid": "أدخل بريدًا إلكترونيًا صحيحًا",
   "checkout.note.label": "ملاحظة على الطلب",
+  "checkout.photos.label": "إرفاق صور",
+  "checkout.photos.hint": "حتى 3 صور، مثل تصميم بطاقة هدية أو صورة مرجعية.",
+  "checkout.photos.add": "+ إضافة صورة",
+  "checkout.photos.invalid": "صور فقط (JPG أو PNG أو WebP) وحتى 10 ميجا لكل صورة.",
+  "checkout.photos.remove": "إزالة",
   "checkout.note.placeholder": "أي طلبات خاصة أو تعليمات لطلبك…",
   "checkout.msg.bundlePickCount": "اختاري من {min} إلى {max} منتجات لـ \"{name}\"",
 };

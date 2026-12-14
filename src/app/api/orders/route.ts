@@ -3,6 +3,7 @@ import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { generateOrderNumber } from "@/lib/utils";
 import { uploadPublic } from "@/lib/storage";
+import { prepareImage, IMAGE_TYPES, MAX_IMAGE_SIZE } from "@/lib/image-prep";
 import { quoteOrder, QuoteError } from "@/lib/pricing-engine";
 import { parseFieldModes, parseCustomFields } from "@/lib/checkout-fields";
 import { getCustomer } from "@/lib/customer-auth";
@@ -106,6 +107,16 @@ export async function POST(req: NextRequest) {
       screenshotPath = await uploadPublic(filename, screenshot, screenshot.type);
     }
 
+    // Photos the customer attached (gift card design, reference picture...): up to 3, images only
+    const customerPhotos: string[] = [];
+    for (const f of fd.getAll("photos").slice(0, 3)) {
+      if (!(f instanceof File) || f.size === 0 || f.size > MAX_IMAGE_SIZE || !IMAGE_TYPES.includes(f.type)) continue;
+      try {
+        const p = await prepareImage(f);
+        customerPhotos.push(await uploadPublic(`order-photos/${Date.now()}-${Math.random().toString(36).slice(2)}.${p.ext}`, p.body as Buffer, p.contentType));
+      } catch (e) { console.error("order photo upload failed", e); }
+    }
+
     const orderName = name?.trim() || account?.name || "Guest";
     const orderEmail = email;
 
@@ -148,6 +159,7 @@ export async function POST(req: NextRequest) {
           packagingTotal,
           customData: JSON.stringify(customData),
           customerNote,
+          customerPhotos: JSON.stringify(customerPhotos),
           paymentType,
           amountDue,
           balanceDue,
