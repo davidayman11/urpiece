@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
   const title = t("site.title");
-  return { title: { default: title, template: `%s | ${title}` }, description: t("site.description") };
+  return { title: { absolute: title, template: `%s | ${title}` }, description: t("site.description") };
 }
 
 async function getSiteTagline(lang: Lang) {
@@ -52,8 +52,9 @@ async function getAnnouncement(lang: Lang) {
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
-  const [tagline, announcement, customer, bundleCount, texts, fonts] = await Promise.all([
+  const [tagline, announcement, customer, bundleCount, texts, fonts, payment] = await Promise.all([
     getSiteTagline(lang), getAnnouncement(lang), getCustomer(), prisma.bundle.count({ where: { isActive: true } }), getTexts(lang), getFontSettings(),
+    prisma.paymentSettings.findFirst({ select: { freeShippingMin: true } }),
   ]);
   // Fonts chosen in Admin > Fonts / Site Text: CSS for the sections + one Google Fonts link for the extra fonts
   const fontCss = buildFontCss(fonts.config);
@@ -68,7 +69,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       {fontCss && <style dangerouslySetInnerHTML={{ __html: fontCss }} />}
     <div style={{ "--announce-h": announcement ? `${ANNOUNCEMENT_HEIGHT}px` : "0px" } as React.CSSProperties}>
       {announcement && <AnnouncementBar {...announcement} />}
-      <Navbar tagline={tagline} customerName={customer?.name || ""} hasBundles={bundleCount > 0} />
+      <Navbar tagline={tagline} customerName={customer?.name || ""} hasBundles={bundleCount > 0} freeMin={payment?.freeShippingMin || 0} />
       <main className="min-h-screen" style={{ paddingTop: "var(--announce-h)" }}>{children}</main>
       <Footer />
       <PopupManager />

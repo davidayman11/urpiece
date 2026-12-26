@@ -31,7 +31,7 @@ function sameSecret(a: string, b: string) {
 }
 
 const card = "bg-[#FBF8F0] border border-[#E0D6BD] p-6";
-const heading = "text-[10px] tracking-[0.3em] uppercase text-[#A8975E] mb-4";
+const heading = "text-sm text-[var(--gold-ink)] mb-4";
 
 export default async function OrderDetailPage({ params, searchParams }: Props) {
   const { orderNumber } = await params;
@@ -75,12 +75,12 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               </svg>
             </div>
           )}
-          <p className="text-[10px] tracking-[0.35em] uppercase text-[#A8975E] mb-2">
+          <p className="text-sm text-[var(--gold-ink)] mb-2">
             {isNew ? <Txt k="orders.detail.thanks" /> : <Txt k="orders.detail.yourOrder" />}
           </p>
           <h1 className="font-serif text-3xl md:text-4xl font-light text-[#1C1711] break-all">{order.orderNumber}</h1>
           <div className="mt-3 flex items-center justify-center gap-3">
-            <p className="text-xs text-[#8A7E6E]"><Txt k="orders.detail.placed" vars={{ date: fmtDate(order.createdAt, "d MMMM yyyy, HH:mm", lang) }} /></p>
+            <p className="text-[0.88rem] text-[var(--muted-ink)]"><Txt k="orders.detail.placed" vars={{ date: fmtDate(order.createdAt, "d MMMM yyyy, HH:mm", lang) }} /></p>
             <CopyButton text={order.orderNumber} />
           </div>
         </div>
@@ -88,8 +88,8 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
         {/* Status + tracker */}
         <div className={`${card} mb-8`}>
           <div className="flex flex-wrap items-center gap-3 mb-2">
-            <span className={`text-[11px] tracking-wider px-3 py-1 rounded-full ${st.tone}`}>{st.labelKey ? <Txt k={st.labelKey} /> : st.label}</span>
-            <span className="text-xs text-[#8A7E6E]">{paymentStatusKey(order.paymentStatus) ? <Txt k={paymentStatusKey(order.paymentStatus) as string} /> : paymentStatusLabel(order.paymentStatus, t)}</span>
+            <span className={`text-[0.85rem] px-3 py-1 rounded-full ${st.tone}`}>{st.labelKey ? <Txt k={st.labelKey} /> : st.label}</span>
+            <span className="text-[0.88rem] text-[var(--muted-ink)]">{paymentStatusKey(order.paymentStatus) ? <Txt k={paymentStatusKey(order.paymentStatus) as string} /> : paymentStatusLabel(order.paymentStatus, t)}</span>
           </div>
           <p className="text-sm text-[#5A5040]">{st.descKey ? <Txt k={st.descKey} /> : st.desc}</p>
           {order.rejectionReason && (
@@ -116,7 +116,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                         </svg>
                       )}
                     </span>
-                    <span className={`mt-2 text-[10px] leading-tight ${done ? "text-[#1C1711]" : "text-[#A59C88]"}`}>{TRACKER_STEP_KEYS[i] ? <Txt k={TRACKER_STEP_KEYS[i]} /> : label}</span>
+                    <span className={`mt-2 text-[0.85rem] leading-tight ${done ? "text-[#1C1711]" : "text-[#A59C88]"}`}>{TRACKER_STEP_KEYS[i] ? <Txt k={TRACKER_STEP_KEYS[i]} /> : label}</span>
                   </li>
                 );
               })}
@@ -138,13 +138,13 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                         {img && <Image src={img} alt={L(lang, item.productName, item.product?.nameAr)} fill sizes="64px" className="object-cover" />}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <Link href={`/product/${item.product?.slug}`} className="font-serif text-base text-[#1C1711] hover:text-[#8A7A4A] transition-colors">
+                        <Link href={`/product/${item.product?.slug}`} className="font-serif text-base text-[#1C1711] hover:text-[var(--gold-ink)] transition-colors">
                           {L(lang, item.productName, item.product?.nameAr)}
                         </Link>
-                        {item.variantName && <p className="text-xs text-[#8A7E6E] mt-0.5">{L(lang, item.variantName, item.variant?.nameAr)}</p>}
-                        {item.bundleName && <p className="text-[10px] tracking-[0.15em] uppercase text-[#A8975E] mt-0.5"><Txt k="orders.detail.bundle" vars={{ name: item.bundleName }} /></p>}
-                        {item.packagingName && <p className="text-xs text-[#8A7E6E] mt-0.5"><Txt k="orders.detail.packaging" />: {item.packagingName}</p>}
-                        <p className="text-xs text-[#8A7E6E] mt-1">
+                        {item.variantName && <p className="text-[0.88rem] text-[var(--muted-ink)] mt-0.5">{L(lang, item.variantName, item.variant?.nameAr)}</p>}
+                        {item.bundleName && <p className="text-sm text-[var(--gold-ink)] mt-0.5"><Txt k="orders.detail.bundle" vars={{ name: item.bundleName }} /></p>}
+                        {item.packagingName && <p className="text-[0.88rem] text-[var(--muted-ink)] mt-0.5"><Txt k="orders.detail.packaging" />: {item.packagingName}</p>}
+                        <p className="text-[0.88rem] text-[var(--muted-ink)] mt-1">
                           {formatPrice(item.price)} × {item.quantity}
                         </p>
                       </div>
@@ -180,8 +180,8 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                       </span>
                       <div className="pb-1">
                         <p className="text-sm text-[#1C1711]">{statusInfo(h.status, t).labelKey ? <Txt k={statusInfo(h.status, t).labelKey as string} /> : statusInfo(h.status, t).label}</p>
-                        {h.note && <p className="text-xs text-[#8A7E6E] mt-0.5">{h.note}</p>}
-                        <p className="text-[11px] text-[#A59C88] mt-0.5">{fmtDate(h.createdAt, "d MMM yyyy, HH:mm", lang)}</p>
+                        {h.note && <p className="text-[0.88rem] text-[var(--muted-ink)] mt-0.5">{h.note}</p>}
+                        <p className="text-[0.85rem] text-[#A59C88] mt-0.5">{fmtDate(h.createdAt, "d MMM yyyy, HH:mm", lang)}</p>
                       </div>
                     </li>
                   ))}
@@ -196,7 +196,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               <h2 className={heading}><Txt k="orders.detail.summary" /></h2>
               <div className="space-y-2.5 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-[#8A7E6E]"><Txt k="orders.detail.subtotal" /></span>
+                  <span className="text-[var(--muted-ink)]"><Txt k="orders.detail.subtotal" /></span>
                   <span>{formatPrice(order.subtotal)}</span>
                 </div>
                 {order.discount > 0 && (
@@ -207,27 +207,27 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                 )}
                 {order.packagingTotal > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-[#8A7E6E]"><Txt k="orders.detail.packaging" /></span>
+                    <span className="text-[var(--muted-ink)]"><Txt k="orders.detail.packaging" /></span>
                     <span>{formatPrice(order.packagingTotal)}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span className="text-[#8A7E6E]"><Txt k="orders.detail.shipping" /></span>
+                  <span className="text-[var(--muted-ink)]"><Txt k="orders.detail.shipping" /></span>
                   <span>{order.shippingFee > 0 ? formatPrice(order.shippingFee) : <Txt k="orders.detail.free" />}</span>
                 </div>
                 <div className="flex justify-between font-medium pt-3 mt-1 border-t border-[#EDE6D4] text-base">
                   <span><Txt k="orders.detail.total" /></span>
-                  <span className="text-[#A8975E]">{formatPrice(order.total)}</span>
+                  <span className="text-[var(--gold-ink)]">{formatPrice(order.total)}</span>
                 </div>
                 {order.paymentType === "DEPOSIT" && (
                   <div className="pt-3 mt-1 border-t border-[#EDE6D4] space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="text-[#8A7E6E]"><Txt k="orders.detail.depositPaid" /></span>
+                      <span className="text-[var(--muted-ink)]"><Txt k="orders.detail.depositPaid" /></span>
                       <span>{formatPrice(order.amountDue)}</span>
                     </div>
                     <div className="flex justify-between font-medium">
                       <span><Txt k="orders.detail.dueOnDelivery" /></span>
-                      <span className="text-[#A8975E]">{formatPrice(order.balanceDue)}</span>
+                      <span className="text-[var(--gold-ink)]">{formatPrice(order.balanceDue)}</span>
                     </div>
                   </div>
                 )}
@@ -246,7 +246,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                 <div className="mt-4 pt-4 border-t border-[#EDE6D4] space-y-2 text-sm">
                   {custom.map(([k, v]) => (
                     <div key={k}>
-                      <p className="text-[11px] text-[#8A7E6E]">{k}</p>
+                      <p className="text-[0.85rem] text-[var(--muted-ink)]">{k}</p>
                       <p className="text-[#5A5040] whitespace-pre-wrap">{v}</p>
                     </div>
                   ))}
@@ -255,10 +255,10 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
             </div>
 
             <div className="flex flex-col gap-2">
-              <Link href="/shop" className="block text-center bg-[#A8975E] text-[#F5EFE2] py-3 text-xs tracking-widest uppercase hover:bg-[#8A7A4A] transition-colors">
+              <Link href="/shop" className="btn w-full">
                 <Txt k="orders.detail.continue" />
               </Link>
-              <Link href="/orders" className="block text-center border border-[#CFC4A6] bg-white/50 text-[#5A5040] py-3 text-xs tracking-widest uppercase hover:border-[#A8975E] transition-colors">
+              <Link href="/orders" className="block text-center border border-[#CFC4A6] bg-white/50 text-[#5A5040] py-3 text-sm hover:border-[#A8975E] transition-colors">
                 <Txt k="orders.detail.allOrders" />
               </Link>
             </div>

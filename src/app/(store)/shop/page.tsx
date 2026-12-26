@@ -1,103 +1,98 @@
 import PageSections from "@/components/store/sections/PageSections";
 import { prisma } from "@/lib/prisma";
 import ProductCard from "@/components/store/ProductCard";
-
-export const dynamic = "force-dynamic";
 import ShopFilters from "@/components/store/ShopFilters";
+import Rays from "@/components/store/Rays";
 import { getT } from "@/lib/texts/server";
 import { L } from "@/lib/localize";
 import { getLang } from "@/lib/lang-server";
-import type { Product, Variant, Category } from "@prisma/client";
-
+import { toCard, type CardProduct } from "@/lib/product-card";
+import { salePrice } from "@/lib/pricing";
+import { pageMeta } from "@/lib/seo";
+import { sharePhoto } from "@/lib/share-photo";
 import { Txt } from "@/components/store/TextsProvider";
+import type { Metadata } from "next";
+
+export const dynamic = "force-dynamic";
+
 interface Props {
   searchParams: Promise<{ category?: string; q?: string; sort?: string }>;
 }
 
-export async function generateMetadata() {
-  const t = await getT();
-  return { title: t("shop.meta.title") };
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const [{ category, q }, t, lang] = await Promise.all([searchParams, getT(), getLang()]);
+  const cat = category ? await prisma.category.findFirst({ where: { slug: category, isActive: true } }) : null;
+  const name = cat ? L(lang, cat.name, cat.nameAr) : t("shop.meta.title");
+  const meta = pageMeta({
+    title: name,
+    description: cat ? t("shop.meta.categoryDescription", { category: name }) : t("shop.meta.description"),
+    path: cat ? `/shop?category=${cat.slug}` : "/shop",
+    image: cat?.image || (await sharePhoto()),
+  });
+  return q ? { ...meta, robots: { index: false, follow: true } } : meta; // search results are not pages of their own
 }
 
+/** what the shopper pays for the cheapest option */
+const lowest = (p: CardProduct) => (p.variants.length ? Math.min(...p.variants.map((v) => salePrice(v.price, p.sale, p.saleType))) : Infinity);
+
 export default async function ShopPage({ searchParams }: Props) {
-  const t = await getT();
-  const lang = await getLang();
-  const params = await searchParams;
-  const { category, q, sort } = params;
+  const [{ category, q, sort }, lang] = await Promise.all([searchParams, getLang()]);
 
-  const categories = await prisma.category.findMany({
-    where: { isActive: true },
-    orderBy: { sortOrder: "asc" },
-  });
+  const [categories, everything] = await Promise.all([
+    prisma.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
+    prisma.product.findMany({ where: { isActive: true }, select: { categoryId: true, categoryIds: true } }),
+  ]);
+  const counts = Object.fromEntries(categories.map((c) => [c.id, everything.filter((p) => p.categoryId === c.id || p.categoryIds.includes(`"${c.id}"`)).length]));
+  const selected = category ? categories.find((c) => c.slug === category) : undefined;
 
-  const selectedCategory = category
-    ? categories.find((c: Category) => c.slug === category)
-    : null;
-
-  const products = await prisma.product.findMany({
+  const found = await prisma.product.findMany({
     where: {
       isActive: true,
-      ...(selectedCategory ? {
-        OR: [
-          { categoryId: selectedCategory.id },
-          { categoryIds: { contains: `"${selectedCategory.id}"` } },
-        ],
-      } : {}),
-      ...(q ? { name: { contains: q } } : {}),
+      ...(selected ? { OR: [{ categoryId: selected.id }, { categoryIds: { contains: `"${selected.id}"` } }] } : {}),
+      ...(q ? { AND: [{ OR: [{ name: { contains: q, mode: "insensitive" as const } }, { nameAr: { contains: q, mode: "insensitive" as const } }] }] } : {}),
     },
-    include: { variants: { where: { isActive: true } }, category: true },
+    include: { variants: { where: { isActive: true } } },
     orderBy: { createdAt: "desc" },
   });
+  const products = found.map(toCard);
+  if (sort === "price-asc") products.sort((a, b) => lowest(a) - lowest(b));
+  if (sort === "price-desc") products.sort((a, b) => lowest(b) - lowest(a));
+
+  const count = products.length === 1 ? <Txt k="shop.count.one" vars={{ count: 1 }} /> : <Txt k="shop.count.many" vars={{ count: products.length }} />;
 
   return (
-    <div data-font-area="shop" className="bg-[#F5EFE2] min-h-screen">
-      {/* Page banner */}
-      <div className="bg-[#1C1711] pt-32 pb-14 px-6">
-        <div className="max-w-7xl mx-auto">
-          <p className="text-[10px] tracking-[0.4em] uppercase text-[#A8975E] mb-3 flex items-center gap-3">
-            <span className="w-6 h-px bg-[#A8975E]" />
-            {selectedCategory ? L(lang, selectedCategory.name, selectedCategory.nameAr) : <Txt k="shop.banner.allCollections" />}
-          </p>
-          <div className="flex items-end justify-between">
-            <h1 className="font-serif text-5xl md:text-6xl font-light text-[#F5EFE2]">
-              {q ? `"${q}"` : selectedCategory ? L(lang, selectedCategory.name, selectedCategory.nameAr) : <Txt k="shop.banner.title" />}
-            </h1>
-            <p className="hidden md:block text-sm text-[#8A7E6E] mb-1">
-              {products.length === 1 ? <Txt k="shop.count.one" vars={{ count: products.length }} /> : <Txt k="shop.count.many" vars={{ count: products.length }} />}
-            </p>
-          </div>
-        </div>
-      </div>
+    <div data-font-area="shop" className="min-h-screen">
+      {/* one ray for every piece on the page */}
+      <header className="page-head">
+        <h1 className="font-serif page-title">
+          <span className="relative">
+            {q ? `“${q}”` : selected ? L(lang, selected.name, selected.nameAr) : <Txt k="shop.banner.title" />}
+            {products.length > 0 && <Rays key={`${category}-${q}`} count={products.length} grow="load" last={-34} inner={0.78} reach={products.length > 8 ? 0.9 : 0.8} />}
+          </span>
+        </h1>
+        <p className="eyebrow mt-4">{count}</p>
+      </header>
 
-      {selectedCategory ? <PageSections page="category" targetId={selectedCategory.id} position="top" /> : <PageSections page="shop" position="top" />}
+      {selected ? <PageSections page="category" targetId={selected.id} position="top" /> : <PageSections page="shop" position="top" />}
 
-      <div className="max-w-7xl mx-auto px-6 pt-10 pb-24">
-        {/* Filters (horizontal pill row) */}
-        <ShopFilters categories={categories as Category[]} selected={category} sort={sort} />
+      <ShopFilters
+        categories={categories.map((c) => ({ id: c.id, slug: c.slug, name: L(lang, c.name, c.nameAr), count: counts[c.id] }))}
+        total={everything.length} selected={selected?.slug} sort={sort} q={q}
+      />
 
-        {/* Mobile count */}
-        <p className="md:hidden text-xs text-[#8A7E6E] mb-6">
-          {products.length === 1 ? <Txt k="shop.count.one" vars={{ count: products.length }} /> : <Txt k="shop.count.many" vars={{ count: products.length }} />}
-        </p>
-
-        {/* Product grid */}
+      <div className="max-w-7xl mx-auto px-[1.35rem] pt-6 pb-20 md:pb-28">
         {products.length === 0 ? (
-          <div className="text-center py-24">
-            <p className="font-serif text-2xl text-[#1C1711] mb-3"><Txt k="shop.empty.title" /></p>
-            <p className="text-sm text-[#8A7E6E]"><Txt k="shop.empty.text" /></p>
+          <div className="py-20 max-w-md">
+            <p className="font-serif text-3xl text-[var(--dark)] mb-3"><Txt k="shop.empty.title" /></p>
+            <p className="text-base text-[var(--dark-muted)]"><Txt k="shop.empty.text" /></p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
-            {products.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product as Product & { variants: Variant[]; category: Category | null }}
-              />
-            ))}
+          <div className="shop-grid">
+            {products.map((p, i) => <div key={p.id} className={i > 7 ? "lazy-card" : undefined}><ProductCard product={p} first={i < 2} as="h2" /></div>)}
           </div>
         )}
       </div>
-      {selectedCategory ? <PageSections page="category" targetId={selectedCategory.id} position="bottom" /> : <PageSections page="shop" position="bottom" />}
+      {selected ? <PageSections page="category" targetId={selected.id} position="bottom" /> : <PageSections page="shop" position="bottom" />}
     </div>
   );
 }

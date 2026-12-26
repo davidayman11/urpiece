@@ -56,7 +56,7 @@ export default function ReviewsStrip({ photos, alt, autoScroll = true, seconds =
     el.scrollBy({ left: dir * step * (rtl ? -1 : 1), behavior: "smooth" });
   };
 
-  const btn = "hidden md:flex w-10 h-10 items-center justify-center border border-[#A8975E] text-[#A8975E] hover:bg-[#A8975E] hover:text-[#1C1711] transition-colors";
+  const btn = "hidden md:flex w-10 h-10 items-center justify-center border border-[#A8975E] text-[var(--gold-ink)] hover:bg-[#A8975E] hover:text-[#1C1711] transition-colors";
 
   return (
     <div className="max-w-7xl mx-auto">
@@ -79,7 +79,7 @@ export default function ReviewsStrip({ photos, alt, autoScroll = true, seconds =
               <Image src={p.url} alt={p.caption || alt} fill unoptimized sizes="260px" className="object-cover" />
             </button>
             {p.caption && (
-              <figcaption dir="auto" className="mt-3 text-xs tracking-wide text-[#5A5040] text-center">{p.caption}</figcaption>
+              <figcaption dir="auto" className="mt-3 text-[0.88rem] text-[#5A5040] text-center">{p.caption}</figcaption>
             )}
           </figure>
         ))}

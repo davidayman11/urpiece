@@ -47,6 +47,13 @@ export default function PopupManager() {
     load();
   }, []);
 
+  useEffect(() => {
+    if (!visible) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setVisible(false); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [visible]);
+
   if (!visible || !popup) return null;
 
   const dismiss = () => setVisible(false);
@@ -66,13 +73,14 @@ export default function PopupManager() {
     <div data-font-area="popup" className="fixed inset-0 z-[200] flex items-center justify-center p-4" onClick={dismiss}>
       <div className="absolute inset-0 bg-[#1C1711]/50 backdrop-blur-sm" />
       <div
+        role="dialog" aria-modal="true" aria-label={popup.heading || t("popup.imageAlt")}
         className="relative bg-[#F5EFE2] max-w-sm w-full shadow-2xl animate-fade-up"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={dismiss}
           aria-label={t("popup.close")}
-          className="absolute top-3 right-3 z-10 p-1.5 text-[#8A7E6E] hover:text-[#1C1711] transition-colors"
+          className="absolute top-2 end-2 z-10 w-11 h-11 grid place-items-center rounded-full bg-[#F5EFE2] text-[#1C1711]"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
             <path d="M2 2l12 12M14 2 2 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
@@ -81,7 +89,7 @@ export default function PopupManager() {
 
         {popup.image && (
           <div className="relative aspect-video">
-            <Image src={popup.image} alt={t("popup.imageAlt")} fill className="object-cover" />
+            <Image src={popup.image} alt={t("popup.imageAlt")} fill sizes="(min-width:640px) 432px, 100vw" className="object-cover" />
           </div>
         )}
 
@@ -94,13 +102,13 @@ export default function PopupManager() {
           )}
           {popup.promoCode && (
             <div className="mb-6">
-              <p className="text-[10px] tracking-[0.25em] uppercase text-[#8A7E6E] mb-2">{t("popup.promoLabel")}</p>
+              <p className="text-sm text-[var(--muted-ink)] mb-2">{t("popup.promoLabel")}</p>
               <div className="flex items-stretch border border-dashed border-[#A8975E] bg-[#FBF8F0]">
-                <span dir="ltr" className="flex-1 px-4 py-3 text-lg tracking-[0.2em] font-medium text-[#1C1711] select-all">{popup.promoCode}</span>
+                <span dir="ltr" className="flex-1 px-4 py-3 text-lg font-medium text-[#1C1711] select-all">{popup.promoCode}</span>
                 <button
                   type="button"
                   onClick={() => copyCode(popup.promoCode as string)}
-                  className="px-5 text-xs tracking-widest uppercase bg-[#1C1711] text-[#F5EFE2] hover:bg-[#3A3228] transition-colors"
+                  className="btn !ps-5 !pe-7"
                 >
                   {copied ? t("popup.copied") : t("popup.copy")}
                 </button>
@@ -114,14 +122,14 @@ export default function PopupManager() {
                 fetch(`/api/popups/${popup.id}/click`, { method: "POST" }).catch(() => {});
                 dismiss();
               }}
-              className="inline-flex items-center gap-2 bg-[#A8975E] text-[#F5EFE2] px-8 py-3 text-xs tracking-widest uppercase hover:bg-[#8A7A4A] transition-colors"
+              className="btn"
             >
               {popup.buttonText}
             </Link>
           )}
           <button
             onClick={dismiss}
-            className="mt-4 block w-full text-xs text-[#8A7E6E] hover:text-[#5A5040] tracking-wider"
+            className="mt-4 block w-full text-[0.88rem] text-[var(--muted-ink)] hover:text-[#5A5040] "
           >
             <Txt k="popup.noThanks" />
           </button>

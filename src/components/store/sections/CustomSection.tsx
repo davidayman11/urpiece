@@ -6,6 +6,9 @@ import { L } from "@/lib/localize";
 import { getLang } from "@/lib/lang-server";
 import FontScope from "@/components/store/sections/FontScope";
 import CustomLists from "@/components/store/sections/CustomLists";
+import SunHead from "@/components/store/SunHead";
+import Rays from "@/components/store/Rays";
+import { inkOnCream } from "@/lib/ink";
 
 interface Props {
   content: Record<string, string>;
@@ -16,13 +19,29 @@ function parseFields(raw?: string): string[] {
 }
 
 export default async function CustomSection({ content }: Props) {
-  const lists = await CustomLists({ content, fields: parseFields(content._fields), fg: content.textColor || "#1C1711" });
+  const lang = await getLang();
+  const fields = parseFields(content._fields);
+  const has = (f: string) => fields.includes(f) && !!(f === "button" ? content.buttonText && content.buttonUrl : content[f]);
+  const eyebrow = has("eyebrow") ? L(lang, content.eyebrow, content.eyebrow_ar) : "";
+  const heading = has("heading") ? L(lang, content.heading, content.heading_ar) : "";
+  // just a title above a list of products: the title's rays reach down to the cards
+  const titleOnly = !["image", "subheading", "body", "quote", "button"].some(has) && !!(eyebrow || heading);
+  const colors = { ...content, headingColor: content.headingColor || content.textColor || "" };
+  const lists = await CustomLists({ content, fields, head: titleOnly ? <SunHead content={colors} eyebrow={eyebrow} heading={heading} /> : undefined });
+  if (lists && titleOnly) {
+    const pad = content.spacing === "spacious" ? "py-24 md:py-36" : content.spacing === "compact" ? "py-10 md:py-16" : "py-14 md:py-24";
+    return (
+      <FontScope content={content}>
+        <section style={{ background: content.bgColor || "transparent" }} className={pad}>{lists}</section>
+      </FontScope>
+    );
+  }
   const body = await CustomBody({ content });
   if (!lists) return <FontScope content={content}>{body}</FontScope>;
   return (
     <FontScope content={content}>
       {body}
-      <section style={{ background: content.bgColor || "transparent" }} className="pb-20 md:pb-28 -mt-8 md:-mt-12">{lists}</section>
+      <section style={{ background: content.bgColor || "transparent" }} className="pb-14 md:pb-24">{lists}</section>
     </FontScope>
   );
 }
@@ -33,7 +52,7 @@ async function CustomBody({ content }: Props) {
   const layout = content._layout || "centered";
   // no colour chosen = the page's own background, so the section blends in
   const bg = content.bgColor || "transparent";
-  const fg = content.textColor || "#1C1711";
+  const fg = (content.bgColor ? content.textColor : inkOnCream(content.textColor, 4.5)) || "#1C1711";
 
   const hasImage = fields.includes("image") && content.image;
   const isSplit = layout === "image-right" || layout === "image-left";
@@ -51,17 +70,19 @@ async function CustomBody({ content }: Props) {
     : spacing === "spacious" ? "py-28 md:py-40"
     : "py-20 md:py-28";
 
-  const TextBlock = () => (
+  const textBlock = (
     <div className="space-y-5">
       {fields.includes("eyebrow") && content.eyebrow && (
-        <p className="text-[10px] tracking-[0.4em] uppercase flex items-center gap-3" style={{ color: "#A8975E" }}>
-          <span className="w-6 h-px bg-current" />
+        <p className="eyebrow" style={{ color: isFullImage ? "#EBDDB4" : undefined }}>
           <RichText text={L(lang, content.eyebrow, content.eyebrow_ar)} style={fieldSizeStyle(content, "eyebrow")} />
         </p>
       )}
       {fields.includes("heading") && content.heading && (
-        <h2 className="font-serif text-3xl md:text-5xl font-light leading-tight" style={{ color: fg }}>
-          <RichText text={L(lang, content.heading, content.heading_ar)} style={fieldSizeStyle(content, "heading")} />
+        <h2 className="font-serif text-[2.6rem] md:text-[4.2rem] font-light leading-[1] tracking-[-0.015em]" style={{ color: isFullImage ? undefined : fg }}>
+          <span className="relative inline-block max-w-full">
+            <RichText text={L(lang, content.heading, content.heading_ar)} style={fieldSizeStyle(content, "heading")} />
+            {layout !== "centered" && <Rays inner={0.85} reach={0.75} />}
+          </span>
         </h2>
       )}
       {fields.includes("subheading") && content.subheading && (
@@ -74,26 +95,23 @@ async function CustomBody({ content }: Props) {
           {L(lang, content.body, content.body_ar)
             .split(/\n\n+/)
             .map((p, i) => (
-              <p key={i} className="text-sm leading-relaxed" style={{ color: fg, opacity: 0.8 }}>
+              <p key={i} className="text-base leading-relaxed" style={{ color: fg, opacity: 0.88 }}>
                 <RichText text={p} style={fieldSizeStyle(content, "body")} />
               </p>
             ))}
         </div>
       )}
       {fields.includes("quote") && content.quote && (
-        <blockquote className="border-l-2 pl-4 italic text-base" style={{ borderColor: "#A8975E", color: fg, opacity: 0.75 }}>
+        <blockquote className="border-s-2 ps-4 italic text-base" style={{ borderColor: "#A8975E", color: fg, opacity: 0.75 }}>
           <RichText text={L(lang, content.quote, content.quote_ar)} style={fieldSizeStyle(content, "quote")} />
         </blockquote>
       )}
       {fields.includes("button") && content.buttonText && content.buttonUrl && (
         <Link
           href={content.buttonUrl}
-          className="inline-flex items-center gap-3 text-xs tracking-widest uppercase px-8 py-4 bg-[#A8975E] text-[#F5EFE2] hover:bg-[#8A7A4A] transition-colors"
+          className="btn btn-rays"
         >
           <RichText text={L(lang, content.buttonText, content.buttonText_ar)} style={fieldSizeStyle(content, "buttonText")} />
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-            <path d="M1 6h10M6 1l5 5-5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
         </Link>
       )}
     </div>
@@ -102,11 +120,11 @@ async function CustomBody({ content }: Props) {
   if (isFullImage && hasImage) {
     return (
       <section className="relative overflow-hidden" style={{ minHeight: 480 }}>
-        <Image src={content.image} alt={content.heading || ""} fill className="object-cover" />
+        <Image src={content.image} alt={content.heading || ""} fill sizes="100vw" className="object-cover" />
         <div className="absolute inset-0" style={{ background: "linear-gradient(to right, rgba(28,23,17,0.75) 0%, rgba(28,23,17,0.3) 100%)" }} />
         <div className="relative z-10 max-w-7xl mx-auto px-6 py-24 flex items-center min-h-[480px]">
           <div style={{ color: "#F5EFE2" }} className="max-w-lg">
-            <TextBlock />
+            {textBlock}
           </div>
         </div>
       </section>
@@ -120,16 +138,23 @@ async function CustomBody({ content }: Props) {
         <div className={`max-w-7xl mx-auto px-6 grid md:grid-cols-2 gap-12 items-center ${imgFirst ? "" : "md:grid-flow-dense"}`}>
           {hasImage && (
             <div className={`relative aspect-[4/5] overflow-hidden rounded-sm ${imgFirst ? "" : "md:col-start-2"}`}>
-              <Image src={content.image} alt={content.heading || ""} fill className="object-cover" />
+              <Image src={content.image} alt={content.heading || ""} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
             </div>
           )}
           <div className={`space-y-6 ${imgFirst ? "" : "md:col-start-1"}`} style={{ color: fg }}>
-            <TextBlock />
+            {textBlock}
           </div>
         </div>
       </section>
     );
   }
+
+  // one short line of text (a note above the products): it starts where everything else on the page starts
+  if (onlyShortText) return (
+    <section style={{ background: bg }} className={pad}>
+      <div className="max-w-7xl mx-auto px-[1.35rem]" style={{ color: fg }}><div className="max-w-[60ch]">{textBlock}</div></div>
+    </section>
+  );
 
   // Centered (default)
   return (
@@ -137,10 +162,10 @@ async function CustomBody({ content }: Props) {
       <div className="max-w-3xl mx-auto px-6 text-center space-y-8" style={{ color: fg }}>
         {hasImage && (
           <div className="relative aspect-video max-w-xl mx-auto overflow-hidden rounded-sm">
-            <Image src={content.image} alt={content.heading || ""} fill className="object-cover" />
+            <Image src={content.image} alt={content.heading || ""} fill sizes="(min-width: 640px) 576px, 100vw" className="object-cover" />
           </div>
         )}
-        <TextBlock />
+        {textBlock}
       </div>
     </section>
   );

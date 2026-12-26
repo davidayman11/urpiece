@@ -1,5 +1,6 @@
 "use client";
 
+import Rays from "@/components/store/Rays";
 import { useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -108,7 +109,7 @@ export default function AuthForm({ mode, next }: { mode: "login" | "register"; n
     const id = `${uid}-${k}`;
     return (
       <div>
-        <label htmlFor={id} className="text-[11px] tracking-[0.18em] uppercase text-[#5A5040] mb-1.5 block">
+        <label htmlFor={id} className="text-sm text-[#5A5040] mb-1.5 block">
           <Txt k={labelKey} />
           {optional && <span className="normal-case tracking-normal text-[#B5AA92]"> · <Txt k="account.auth.label.optional" /></span>}
         </label>
@@ -137,7 +138,7 @@ export default function AuthForm({ mode, next }: { mode: "login" | "register"; n
           />
           {trailing}
         </div>
-        {err && <p id={`${id}-err`} className="text-[11px] text-red-600 mt-1.5">{err}</p>}
+        {err && <p id={`${id}-err`} className="text-[0.85rem] text-red-600 mt-1.5">{err}</p>}
       </div>
     );
   };
@@ -147,7 +148,7 @@ export default function AuthForm({ mode, next }: { mode: "login" | "register"; n
       type="button"
       onClick={() => setShowPw((s) => !s)}
       aria-label={showPw ? t("account.auth.hidePassword") : t("account.auth.showPassword")}
-      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#B5AA92] hover:text-[#A8975E] transition-colors"
+      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#B5AA92] hover:text-[var(--gold-ink)] transition-colors"
     >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
         {showPw ? (
@@ -164,16 +165,8 @@ export default function AuthForm({ mode, next }: { mode: "login" | "register"; n
       <div className="max-w-4xl mx-auto grid md:grid-cols-[1fr_1.15fr] bg-[#FBF8F0] border border-[#EDE6D4] shadow-[0_20px_60px_-30px_rgba(28,23,17,0.35)]">
         {/* Brand panel */}
         <aside className="hidden md:flex flex-col justify-between bg-[#1C1711] text-[#F5EFE2] p-10 relative overflow-hidden">
-          <svg className="absolute -right-16 -bottom-16 opacity-[0.07]" width="320" height="320" viewBox="0 0 52 52" fill="none" aria-hidden>
-            <circle cx="26" cy="26" r="16" stroke="#C4B07A" strokeWidth="0.6" />
-            <circle cx="26" cy="26" r="3" fill="#C4B07A" />
-            {Array.from({ length: 12 }, (_, i) => {
-              const a = (i * 30 * Math.PI) / 180;
-              return <line key={i} x1={26 + Math.cos(a) * 19} y1={26 + Math.sin(a) * 19} x2={26 + Math.cos(a) * 25} y2={26 + Math.sin(a) * 25} stroke="#C4B07A" strokeWidth="0.6" />;
-            })}
-          </svg>
           <div className="relative">
-            <p className="font-serif text-2xl tracking-[0.3em] uppercase text-[#C4B07A]"><Txt k="nav.brand" /></p>
+            <p className="font-serif text-[1.9rem] leading-none text-[#F5EFE2]"><span className="relative wordmark"><Txt k="nav.brand" /><span className="text-[#C4B07A]"><Rays inner={0.95} reach={0.8} grow="load" /></span></span></p>
             <p className="mt-10 font-serif text-3xl font-light leading-snug">
               {isRegister ? <Txt k="account.auth.tagline.register" /> : <Txt k="account.auth.tagline.login" />}
             </p>
@@ -186,7 +179,7 @@ export default function AuthForm({ mode, next }: { mode: "login" | "register"; n
                 </svg>
                 <span>
                   <span className="block text-sm"><Txt k={titleKey} /></span>
-                  <span className="block text-xs text-[#F5EFE2]/55 mt-0.5 leading-relaxed"><Txt k={descKey} /></span>
+                  <span className="block text-[0.88rem] text-[#F5EFE2]/55 mt-0.5 leading-relaxed"><Txt k={descKey} /></span>
                 </span>
               </li>
             ))}
@@ -199,7 +192,7 @@ export default function AuthForm({ mode, next }: { mode: "login" | "register"; n
             <h1 className="font-serif text-3xl sm:text-4xl font-light text-[#1C1711]">
               {isRegister ? <Txt k="account.auth.title.register" /> : <Txt k="account.auth.title.login" />}
             </h1>
-            <p className="text-sm text-[#8A7E6E] mt-2">
+            <p className="text-sm text-[var(--muted-ink)] mt-2">
               {next === "/checkout"
                 ? (isRegister ? <Txt k="account.auth.sub.checkoutRegister" /> : <Txt k="account.auth.sub.checkoutLogin" />)
                 : isRegister ? <Txt k="account.auth.sub.register" /> : <Txt k="account.auth.sub.login" />}
@@ -231,9 +224,9 @@ export default function AuthForm({ mode, next }: { mode: "login" | "register"; n
                       />
                     ))}
                   </div>
-                  <p className="text-[11px] mt-1.5" style={{ color: STRENGTH_COLORS[st.level] }}>
+                  <p className="text-[0.85rem] mt-1.5" style={{ color: STRENGTH_COLORS[st.level] }}>
                     {st.labelKey && <Txt k={st.labelKey} />}
-                    {st.level < 3 && <span className="text-[#8A7E6E]"> — <Txt k="account.auth.strength.hint" /></span>}
+                    {st.level < 3 && <span className="text-[var(--muted-ink)]"> — <Txt k="account.auth.strength.hint" /></span>}
                   </p>
                 </div>
               )}
@@ -241,7 +234,7 @@ export default function AuthForm({ mode, next }: { mode: "login" | "register"; n
             {isRegister && renderField({ k: "confirm", labelKey: "account.auth.label.confirm", type: showPw ? "text" : "password", autoComplete: "new-password", placeholder: t("account.auth.placeholder.confirm"), icon: "password" })}
 
             {error && (
-              <div role="alert" className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-700 text-xs px-3.5 py-2.5">
+              <div role="alert" className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-700 text-[0.88rem] px-3.5 py-2.5">
                 <svg className="mt-px shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
                   <circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.01" />
                 </svg>
@@ -252,7 +245,7 @@ export default function AuthForm({ mode, next }: { mode: "login" | "register"; n
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 bg-[#A8975E] text-[#F5EFE2] py-3.5 text-xs tracking-[0.2em] uppercase hover:bg-[#8A7A4A] transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
+              className="btn w-full"
             >
               {loading && (
                 <svg className="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -264,9 +257,9 @@ export default function AuthForm({ mode, next }: { mode: "login" | "register"; n
             </button>
           </form>
 
-          <p className="text-center text-sm text-[#8A7E6E] mt-7">
+          <p className="text-center text-sm text-[var(--muted-ink)] mt-7">
             {isRegister ? <Txt k="account.auth.switch.haveAccount" /> : <Txt k="account.auth.switch.new" />}{" "}
-            <Link href={`/account/${isRegister ? "login" : "register"}${nextQ}`} className="text-[#A8975E] underline underline-offset-4 hover:text-[#8A7A4A]">
+            <Link href={`/account/${isRegister ? "login" : "register"}${nextQ}`} className="text-[var(--gold-ink)] underline underline-offset-4 hover:text-[var(--gold-ink)]">
               {isRegister ? <Txt k="account.auth.switch.signIn" /> : <Txt k="account.auth.switch.create" />}
             </Link>
           </p>

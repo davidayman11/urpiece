@@ -1,8 +1,9 @@
 import RichText from "@/components/RichText";
-import { fieldSizeStyle } from "@/lib/rich";
+import { fieldSizeStyle, stripRich } from "@/lib/rich";
 import { getT } from "@/lib/texts/server";
 import { getLang } from "@/lib/lang-server";
 import { cx } from "@/lib/localize";
+import { makeRays } from "@/lib/rays";
 
 interface Props {
   content: Record<string, string>;
@@ -19,7 +20,8 @@ const ICONS: Record<string, React.ReactNode> = {
     </>
   ),
   star: <path d="M12 3l2.6 6 6.4.6-4.8 4.2 1.4 6.2L12 16.8 6.4 20l1.4-6.2L3 9.6 9.4 9z" />,
-  sparkle: <path d="M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z" />,
+  // the rays of the logo (a four-point sparkle is on every other site)
+  sparkle: <g transform="translate(7.5 12)">{makeRays(8, 3.6, 7.4).map((r, i) => <line key={i} {...r} />)}</g>,
   gift: (
     <>
       <rect x="4" y="10" width="16" height="10" />
@@ -55,9 +57,10 @@ export default async function MarqueeStrip({ content }: Props) {
   const speed = Math.max(5, parseFloat(content.speed) || 30);
   const reverse = content.direction === "right";
 
+  const repeats = Math.max(1, Math.ceil(2700 / messages.reduce((w, m) => w + stripRich(m).length * 7 + 100, 0)));
   const set = (key: string) => (
     <div key={key} className="flex shrink-0 items-center" aria-hidden={key !== "a"}>
-      {Array.from({ length: 3 }).flatMap((_, r) =>
+      {Array.from({ length: repeats }).flatMap((_, r) =>
         messages.map((m, i) => (
           <span key={`${r}-${i}`} className="flex items-center whitespace-nowrap">
             <span dir="auto" className="px-8 text-sm md:text-base font-medium"><RichText text={m} style={fieldSizeStyle(content, "messages")} /></span>
@@ -76,7 +79,7 @@ export default async function MarqueeStrip({ content }: Props) {
   );
 
   return (
-    <div data-font-area="strip"
+    <div data-font-area="strip" dir="ltr"
       role="region"
       aria-label={t("home.marquee.region")}
       className="marquee-strip overflow-hidden py-4"

@@ -15,7 +15,7 @@ export default function CopyButton({ text }: { text: string }) {
           setTimeout(() => setCopied(false), 1800);
         } catch { /* clipboard unavailable */ }
       }}
-      className="text-[10px] tracking-[0.2em] uppercase text-[#A8975E] border border-[#A8975E]/40 px-3 py-1.5 hover:bg-[#A8975E] hover:text-[#F5EFE2] transition-colors"
+      className="text-sm text-[var(--gold-ink)] border border-[#A8975E]/40 px-3 py-1.5 hover:bg-[#A8975E] hover:text-[#F5EFE2] transition-colors"
     >
       {copied ? <Txt k="orders.copy.copied" /> : <Txt k="orders.copy.copy" />}
     </button>

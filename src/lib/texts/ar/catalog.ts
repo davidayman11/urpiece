@@ -1,5 +1,8 @@
 export const arCatalog: Record<string, string> = {
   "shop.meta.title": "المتجر",
+  "shop.meta.description": "قلادات وخواتم وأقراط وأساور وصناديق هدايا من UrPiece. اختاري قطعتكِ واطلبيها أونلاين في مصر.",
+  "shop.meta.categoryDescription": "{category} من UrPiece: شاهدي كل القطع بأسعارها واطلبي أونلاين في مصر.",
+  "shop.filters.sortLabel": "ترتيب حسب",
   "shop.banner.allCollections": "كل المجموعات",
   "shop.banner.title": "المتجر",
   "shop.count.one": "{count} قطعة",

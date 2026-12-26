@@ -7,7 +7,7 @@ import { useT, Txt } from "@/components/store/TextsProvider";
 
 const input =
   "w-full border border-[#CFC4A6] bg-white px-4 py-3 text-sm text-[#1C1711] placeholder:text-[#A59C88] outline-none hover:border-[#B8AB85] focus:border-[#A8975E] focus:ring-2 focus:ring-[#A8975E]/20 transition-all";
-const label = "text-xs tracking-widest uppercase text-[#5A5040] mb-1.5 block";
+const label = "text-sm text-[#5A5040] mb-1.5 block";
 
 export default function TrackOrderForm() {
   const t = useT();
@@ -40,9 +40,9 @@ export default function TrackOrderForm() {
     <div data-font-area="orders" className="pt-28 pb-24 min-h-screen">
       <div className="max-w-md mx-auto px-6">
         <div className="text-center mb-8">
-          <p className="text-[10px] tracking-[0.35em] uppercase text-[#A8975E] mb-3"><Txt k="orders.track.eyebrow" /></p>
+          <p className="text-sm text-[var(--gold-ink)] mb-3"><Txt k="orders.track.eyebrow" /></p>
           <h1 className="font-serif text-4xl font-light text-[#1C1711] mb-3"><Txt k="orders.track.title" /></h1>
-          <p className="text-sm text-[#8A7E6E]"><Txt k="orders.track.subtitle" /></p>
+          <p className="text-sm text-[var(--muted-ink)]"><Txt k="orders.track.subtitle" /></p>
         </div>
 
         <form onSubmit={submit} className="space-y-5 bg-[#FBF8F0] border border-[#E0D6BD] p-6 md:p-8">
@@ -54,19 +54,19 @@ export default function TrackOrderForm() {
             <label htmlFor="trk-email" className={label}><Txt k="orders.track.email" /></label>
             <input id="trk-email" type="email" autoComplete="email" className={input} value={email} onChange={(e) => setEmail(e.target.value)} required />
           </div>
-          {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-[0.88rem] text-red-600">{error}</p>}
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#A8975E] text-[#F5EFE2] py-3.5 text-xs tracking-[0.2em] uppercase hover:bg-[#8A7A4A] transition-colors disabled:opacity-60"
+            className="btn w-full"
           >
             {loading ? <Txt k="orders.track.loading" /> : <Txt k="orders.track.button" />}
           </button>
         </form>
 
-        <p className="text-center text-sm text-[#8A7E6E] mt-6">
+        <p className="text-center text-sm text-[var(--muted-ink)] mt-6">
           <Txt k="orders.track.haveAccount" />{" "}
-          <Link href="/account/login?next=/orders" className="text-[#A8975E] underline underline-offset-4"><Txt k="orders.track.signIn" /></Link>
+          <Link href="/account/login?next=/orders" className="text-[var(--gold-ink)] underline underline-offset-4"><Txt k="orders.track.signIn" /></Link>
         </p>
       </div>
     </div>

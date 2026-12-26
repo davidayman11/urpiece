@@ -8,7 +8,7 @@ export const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB
  * saved as WebP. Animated GIFs are kept as they are. If anything goes wrong, or it does not get smaller, the original is used.
  */
 export async function prepareImage(file: File, max = 1600): Promise<{ body: Blob | Buffer; ext: string; contentType: string }> {
-  let ext = file.type.split("/")[1].replace("jpeg", "jpg");
+  const ext = file.type.split("/")[1].replace("jpeg", "jpg");
   if (file.type === "image/gif") return { body: file, ext, contentType: file.type };
   try {
     const original = Buffer.from(await file.arrayBuffer());

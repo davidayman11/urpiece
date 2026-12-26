@@ -4,6 +4,8 @@ import Link from "next/link";
 import { getLang } from "@/lib/lang-server";
 import { cx } from "@/lib/localize";
 import BundleCard from "@/components/store/BundleCard";
+import SunRow from "@/components/store/sections/SunRow";
+import SunHead from "@/components/store/SunHead";
 import type { BundleView } from "@/lib/bundles";
 
 export default async function BundlesSection({ bundles, content = {} }: { bundles: BundleView[]; content?: Record<string, string> }) {
@@ -13,32 +15,17 @@ export default async function BundlesSection({ bundles, content = {} }: { bundle
   const eyebrow = pick("eyebrow", "Better together");
   const heading = pick("heading", "Bundles");
   const linkText = pick("linkText", "All bundles");
+  const pair = bundles.length === 2;
   return (
-    <section data-font-area="bundles" className="bg-[#F5EFE2] py-20">
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="flex items-end justify-between mb-10">
-          <div>
-            {eyebrow && (
-              <p className="text-[10px] tracking-[0.35em] uppercase text-[#A8975E] mb-2 flex items-center gap-3" style={{ color: content.eyebrowColor || undefined }}>
-                <span className="w-6 h-px bg-[#A8975E]" style={{ backgroundColor: content.eyebrowColor || undefined }} /> <RichText text={eyebrow} style={fieldSizeStyle(content, "eyebrow")} />
-              </p>
-            )}
-            {heading && (
-              <h2 className="font-serif text-4xl md:text-5xl font-light text-[#1C1711]" style={{ color: content.headingColor || undefined }}>
-                <RichText text={heading} style={fieldSizeStyle(content, "heading")} />
-              </h2>
-            )}
-          </div>
-          {linkText && (
-            <Link href="/bundles" className="hidden md:flex items-center gap-2 text-[11px] tracking-[0.2em] uppercase text-[#5A5040] hover:text-[#A8975E] transition-colors border-b border-[#5A5040]/30 pb-0.5 hover:border-[#A8975E]">
-              <RichText text={linkText} style={fieldSizeStyle(content, "linkText")} />
-            </Link>
-          )}
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-          {bundles.map((b) => <BundleCard key={b.id} bundle={b} />)}
-        </div>
-      </div>
+    <section data-font-area="bundles" className="py-14 md:py-24">
+      <SunRow
+        layout="grid"
+        className={pair ? "is-pair" : ""}
+        head={<SunHead content={content} eyebrow={eyebrow} heading={heading} />}
+        more={linkText ? <Link href="/bundles" className="ray-link"><RichText text={linkText} style={fieldSizeStyle(content, "linkText")} /></Link> : undefined}
+      >
+        {bundles.map((b) => <div key={b.id} data-ray><BundleCard bundle={b} wide={pair} /></div>)}
+      </SunRow>
     </section>
   );
 }

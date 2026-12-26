@@ -17,9 +17,47 @@ import FontScope from "@/components/store/sections/FontScope";
 import SectionLists from "@/components/store/sections/SectionLists";
 import { Fragment } from "react";
 import { applyOrder, getSavedOrder } from "@/lib/section-order";
+import { pageMeta } from "@/lib/seo";
+import { SITE_URL, jsonLd } from "@/lib/site-url";
+import { getT } from "@/lib/texts/server";
+import { getLang } from "@/lib/lang-server";
+import { cx } from "@/lib/localize";
+import { stripRich } from "@/lib/rich";
+import type { Metadata } from "next";
 import type { Product, Category, Variant, SiteSection } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
+
+/** The link preview shows the hero photo; the tab and Google show the name with the shop's own tagline. */
+export async function generateMetadata(): Promise<Metadata> {
+  const [t, lang, sections] = await Promise.all([
+    getT(), getLang(),
+    prisma.siteSection.findMany({ where: { isVisible: true, OR: [{ pageSlug: "home", type: "hero" }, { pageSlug: "site", type: "settings" }] }, select: { type: true, content: true } }),
+  ]);
+  const read = (type: string) => parseJson<Record<string, string>>(sections.find((s) => s.type === type)?.content || "{}", {});
+  const name = t("site.title");
+  const line = stripRich(cx(read("settings"), "tagline", lang) || t("footer.tagline")).trim();
+  return pageMeta({
+    title: line && !name.includes(line) ? `${name} | ${line}` : name, exact: true,
+    description: t("site.description"), path: "/", image: read("hero").image,
+  });
+}
+
+/** Tells search engines who runs the site and how its search works. */
+const SITE_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "OnlineStore", "@id": `${SITE_URL}/#store`, name: "UrPiece", url: SITE_URL, logo: `${SITE_URL}/apple-icon.png` },
+    {
+      "@type": "WebSite", "@id": `${SITE_URL}/#site`, name: "UrPiece", url: SITE_URL, inLanguage: ["en", "ar"], publisher: { "@id": `${SITE_URL}/#store` },
+      potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/shop?q={search_term_string}` }, "query-input": "required name=search_term_string" },
+    },
+  ],
+};
+const siteData = <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(SITE_DATA)} />;
+
+/** sections with a heading: they stand further along the line, one after the other, like the sun over a day */
+const HEADED = ["categories", "featured", "bundles", "custom", "recommended"];
 
 const parseIds = (raw?: string): string[] => {
   try { const v = JSON.parse(raw || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; }
@@ -133,11 +171,23 @@ export default async function HomePage() {
       const el = renderOne(s);
       return el ? <Fragment key={s.id}><FontScope content={parseJson<Record<string, string>>(s.content, {})}>{el}</FontScope><SectionLists section={s} /></Fragment> : null;
     };
-    return <div className="bg-[#F5EFE2]">{applyOrder(sections, saved).map(render)}<DefaultRecommended page="home" /></div>;
+    const ordered = applyOrder(sections, saved);
+    const headed = ordered.filter((s) => HEADED.includes(s.type));
+    return (
+      <>
+        {siteData}
+        {ordered.map((s) => {
+          const i = headed.indexOf(s);
+          return i < 0 ? render(s) : <div key={s.id} style={{ "--sun": headed.length > 1 ? Math.round((i / (headed.length - 1)) * 100) / 100 : 0 } as React.CSSProperties}>{render(s)}</div>;
+        })}
+        <DefaultRecommended page="home" />
+      </>
+    );
   }
 
   return (
-    <div className="bg-[#F5EFE2]">
+    <div>
+      {siteData}
       {F(heroSection, <HeroSection content={heroContent} />)}
       <SectionLists section={heroSection} />
       {strips("hero")}

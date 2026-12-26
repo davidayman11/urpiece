@@ -1,6 +1,3 @@
-import RichText from "@/components/RichText";
-import Link from "next/link";
-import Image from "next/image";
 import { prisma } from "@/lib/prisma";
 import { getLang } from "@/lib/lang-server";
 import { L } from "@/lib/localize";
@@ -8,8 +5,10 @@ import { bundleInclude } from "@/lib/bundle-include";
 import type { BundleView } from "@/lib/bundles";
 import ProductCard from "@/components/store/ProductCard";
 import BundleCard from "@/components/store/BundleCard";
-import ScrollRow from "@/components/store/sections/ScrollRow";
-import { Txt } from "@/components/store/TextsProvider";
+import SunRow from "@/components/store/sections/SunRow";
+import SunHead from "@/components/store/SunHead";
+import CategoryDoor from "@/components/store/CategoryDoor";
+import { toCard } from "@/lib/product-card";
 import type { Product, Variant, Category } from "@prisma/client";
 
 const ids = (raw?: string): string[] => {
@@ -18,29 +17,24 @@ const ids = (raw?: string): string[] => {
 const inOrder = <T extends { id: string }>(picked: string[], found: T[]) =>
   picked.map((id) => found.find((x) => x.id === id)).filter((x): x is T => !!x);
 
-/** Wraps cards: a normal grid, or a swipeable / auto-scrolling row (chosen in the admin) */
-function Cards({ layout, children, count }: { layout: string; children: React.ReactNode[]; count: number }) {
-  if (layout === "scroll" || layout === "auto") {
-    return (
-      <ScrollRow auto={layout === "auto"} seconds={4}>
-        {children.map((c, i) => (
-          <div key={i} className="snap-start shrink-0 w-[62%] sm:w-[40%] md:w-[calc(25%-12px)]">{c}</div>
-        ))}
-      </ScrollRow>
-    );
-  }
-  return <div className={`grid grid-cols-2 ${count <= 3 ? "md:grid-cols-3" : "md:grid-cols-4"} gap-4 md:gap-6`}>{children}</div>;
-}
+/** The admin's choice for a list: a normal grid, or a swipeable row (which can also move by itself) */
+const rowProps = (layout: string, count: number) => ({
+  layout: (layout === "scroll" || layout === "auto" ? "row" : "grid") as "row" | "grid",
+  auto: layout === "auto",
+  className: layout === "scroll" || layout === "auto" ? "" : count === 2 ? "is-pair" : count === 3 ? "is-three" : "",
+});
 
 /** The product / bundle / category lists a Custom Section can contain (picked in Admin > Pages) */
-export default async function CustomLists({ content, fields, fg }: { content: Record<string, string>; fields: string[]; fg: string }) {
+export default async function CustomLists({ content, fields, head }: { content: Record<string, string>; fields: string[]; /** the section's own heading, shown above the first list */ head?: React.ReactNode }) {
   const lang = await getLang();
   const blocks: React.ReactNode[] = [];
 
   const title = (key: string) => L(lang, content[key], content[`${key}_ar`]);
+  // the first list carries the section's heading; the others (or a list with a title of its own) get their own
   const heading = (key: string) => {
-    const t = title(key);
-    return t ? <h3 className="font-serif text-2xl md:text-3xl font-light mb-6" style={{ color: fg }}><RichText text={t} /></h3> : null;
+    const own = title(key);
+    if (blocks.length === 0 && head) return <>{head}{own && <div className="mt-6"><SunHead as="h3" heading={own} content={{}} /></div>}</>;
+    return own ? <SunHead as="h3" heading={own} content={{ headingColor: content.textColor || "" }} /> : undefined;
   };
 
   if (fields.includes("listProducts")) {
@@ -51,12 +45,9 @@ export default async function CustomLists({ content, fields, fg }: { content: Re
     const products = inOrder(picked, found) as (Product & { variants: Variant[]; category: Category | null })[];
     if (products.length) {
       blocks.push(
-        <div key="p">
-          {heading("listProductsTitle")}
-          <Cards layout={content.listProductsLayout || "grid"} count={products.length}>
-            {products.map((p) => <ProductCard key={p.id} product={p} />)}
-          </Cards>
-        </div>
+        <SunRow key="p" {...rowProps(content.listProductsLayout || "grid", products.length)} head={heading("listProductsTitle")}>
+          {products.map((p) => <div key={p.id} data-ray><ProductCard product={toCard(p)} /></div>)}
+        </SunRow>
       );
     }
   }
@@ -69,12 +60,9 @@ export default async function CustomLists({ content, fields, fg }: { content: Re
     const bundles = inOrder(picked, found);
     if (bundles.length) {
       blocks.push(
-        <div key="b">
-          {heading("listBundlesTitle")}
-          <Cards layout={content.listBundlesLayout || "grid"} count={bundles.length}>
-            {bundles.map((b) => <BundleCard key={b.id} bundle={b} />)}
-          </Cards>
-        </div>
+        <SunRow key="b" {...rowProps(content.listBundlesLayout || "grid", bundles.length)} head={heading("listBundlesTitle")}>
+          {bundles.map((b) => <div key={b.id} data-ray><BundleCard bundle={b} wide={bundles.length === 2 && !["scroll", "auto"].includes(content.listBundlesLayout)} /></div>)}
+        </SunRow>
       );
     }
   }
@@ -85,29 +73,13 @@ export default async function CustomLists({ content, fields, fg }: { content: Re
     const cats = inOrder(picked, found);
     if (cats.length) {
       blocks.push(
-        <div key="c">
-          {heading("listCategoriesTitle")}
-          <Cards layout={content.listCategoriesLayout || "grid"} count={cats.length}>
-            {cats.map((cat) => (
-              <Link key={cat.id} href={`/shop?category=${cat.slug}`} className="group relative block overflow-hidden bg-[#EDE6D4]" style={{ aspectRatio: "3/4" }}>
-                {cat.image ? (
-                  <Image src={cat.image} alt={L(lang, cat.name, cat.nameAr)} fill sizes="(min-width:768px) 25vw, 50vw" className="object-cover transition-transform duration-700 group-hover:scale-105" />
-                ) : (
-                  <div className="absolute inset-0 bg-gradient-to-br from-[#EDE6D4] to-[#C4B07A]/30" />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#1C1711]/80 via-[#1C1711]/20 to-transparent" />
-                <div className="absolute bottom-0 inset-x-0 p-5">
-                  <p className="font-serif text-xl md:text-2xl font-light text-[#F5EFE2]">{L(lang, cat.name, cat.nameAr)}</p>
-                  <p className="mt-1 text-[9px] tracking-[0.25em] uppercase text-[#A8975E] opacity-0 group-hover:opacity-100 transition-opacity"><Txt k="home.categories.shopNow" /></p>
-                </div>
-              </Link>
-            ))}
-          </Cards>
-        </div>
+        <SunRow key="c" {...rowProps(content.listCategoriesLayout || "grid", cats.length)} head={heading("listCategoriesTitle")}>
+          {cats.map((c) => <div key={c.id} data-ray><CategoryDoor category={c} lang={lang} /></div>)}
+        </SunRow>
       );
     }
   }
 
   if (blocks.length === 0) return null;
-  return <div className="max-w-7xl mx-auto px-6 space-y-14">{blocks}</div>;
+  return <div className="space-y-14 md:space-y-20">{blocks}</div>;
 }

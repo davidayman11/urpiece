@@ -5,6 +5,10 @@ import { getT } from "@/lib/texts/server";
 import { getLang } from "@/lib/lang-server";
 import { cx } from "@/lib/localize";
 import { loadMainSection } from "@/lib/section-merge";
+import Rays from "@/components/store/Rays";
+import { pageMeta } from "@/lib/seo";
+import { sharePhoto } from "@/lib/share-photo";
+import { inkOnCream } from "@/lib/ink";
 import FontScope from "@/components/store/sections/FontScope";
 import PageSections from "@/components/store/sections/PageSections";
 import SectionLists from "@/components/store/sections/SectionLists";
@@ -15,7 +19,7 @@ import { Txt } from "@/components/store/TextsProvider";
 export const dynamic = "force-dynamic";
 export async function generateMetadata() {
   const t = await getT();
-  return { title: t("contact.metaTitle") };
+  return pageMeta({ title: t("contact.metaTitle"), description: t("contact.intro") || t("site.description"), path: "/contact", image: await sharePhoto() });
 }
 
 export default async function ContactPage() {
@@ -36,104 +40,71 @@ export default async function ContactPage() {
 
   const intro = t("contact.intro");
 
-  // small round icons for the info boxes
-  const icon = (paths: string) => (
-    <span className="w-10 h-10 rounded-full bg-[#A8975E]/12 text-[#A8975E] flex items-center justify-center shrink-0">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: paths }} />
-    </span>
-  );
-  const box = "bg-[#FBF8F0] border border-[#E0D6BD] p-6";
-
   return (
-    <div data-font-area="contact" className="pt-28 pb-24 min-h-screen">
+    <div data-font-area="contact" className="pb-20 md:pb-28 min-h-screen">
       <PageSections page="contact" position="top" />
       <FontScope content={c}>
-      <div className="max-w-5xl mx-auto px-6">
-        {/* Header */}
-        <div className="max-w-2xl mb-12">
-          {eyebrow && (
-            <p className="text-xs tracking-[0.3em] uppercase text-[#A8975E] mb-4 flex items-center gap-3" style={{ color: c.eyebrowColor || undefined }}>
-              <span className="w-8 h-px bg-current" /><RichText text={eyebrow} style={fieldSizeStyle(c, "eyebrow")} />
-            </p>
-          )}
+        <div className="contact-top">
+        <header className="page-head">
+          {eyebrow && <p className="eyebrow mb-3" style={{ color: inkOnCream(c.eyebrowColor) }}><RichText text={eyebrow} style={fieldSizeStyle(c, "eyebrow")} /></p>}
           {heading && (
-            <h1 className="font-serif text-5xl md:text-6xl font-light text-[#1C1711] leading-tight" style={{ color: c.headingColor || undefined }}><RichText text={heading} style={fieldSizeStyle(c, "heading")} /></h1>
+            <h1 className={`font-serif page-title ${heading.length > 18 ? "page-title-long" : ""}`} style={{ color: inkOnCream(c.headingColor) }}>
+              <span className="relative"><RichText text={heading} style={fieldSizeStyle(c, "heading")} />{links.length > 0 && <Rays grow="load" lit={links.length} inner={1.02} reach={0.8} last={-30} />}</span>
+            </h1>
           )}
-          {intro && <p className="mt-5 text-base text-[#5A5040] leading-relaxed">{intro}</p>}
-        </div>
+          {intro && <p className="mt-6 text-base md:text-lg text-[var(--dark-muted)] leading-relaxed max-w-[46ch]">{intro}</p>}
+        </header>
 
-        <div className={`grid gap-8 items-start ${links.length > 0 ? "lg:grid-cols-5" : "max-w-2xl"}`}>
-          {/* Contact buttons */}
+        <div className="contact-list">
           {links.length > 0 && (
-            <div className="lg:col-span-3">
-              <p className="text-xs tracking-widest uppercase text-[#A8975E] mb-4"><Txt k="contact.links.title" /></p>
-              <div className="bg-[#FBF8F0] border border-[#E0D6BD] divide-y divide-[#E8DFC8]">
+            <div>
+              <h2 className="sr-only"><Txt k="contact.links.title" /></h2>
+              <ul>
                 {links.map((l, i) => {
                   const external = l.href.startsWith("http");
                   const shown = l.type === "whatsapp" || l.type === "phone" || l.type === "email" || l.label ? l.value : l.value.replace(/^https?:\/\/(www\.)?/, "");
                   return (
-                    <a
-                      key={i}
-                      href={l.href}
-                      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                      className="group flex items-center gap-4 px-5 py-4 hover:bg-[#F3ECD9] transition-colors"
-                    >
-                      <span className="w-11 h-11 rounded-full ring-1 ring-[#A8975E]/50 text-[#A8975E] group-hover:bg-[#A8975E] group-hover:text-[#F5EFE2] group-hover:ring-[#A8975E] flex items-center justify-center shrink-0 transition-colors">
-                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: l.info.icon }} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] text-[#1C1711]">{L(lang, l.label, l.label_ar) || l.info.name}</span>
-                        <span dir="auto" className="block text-xs text-[#8A7E6E] truncate mt-0.5">{shown}</span>
-                      </span>
-                      <svg className="flip-rtl text-[#A8975E] opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 rtl:translate-x-1 rtl:group-hover:translate-x-0 transition-all shrink-0" width="14" height="10" viewBox="0 0 12 8" fill="none" aria-hidden="true">
-                        <path d="M1 4h10M7 1l3 3-3 3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-                      </svg>
-                    </a>
+                    <li key={i}>
+                      <a href={l.href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="reach">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-[var(--gold-ink)]" dangerouslySetInnerHTML={{ __html: l.info.icon }} />
+                        <span className="min-w-0">
+                          <span className="block font-serif text-[1.9rem] md:text-[2.6rem] leading-[1.05] text-[var(--dark)]">{L(lang, l.label, l.label_ar) || l.info.name}</span>
+                          <span dir="auto" className="block text-base text-[var(--muted-ink)] truncate mt-1">{shown}</span>
+                        </span>
+                      </a>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             </div>
           )}
 
-          {/* Info boxes */}
-          <div className={`space-y-4 text-sm text-[#5A5040] ${links.length > 0 ? "lg:col-span-2" : ""}`}>
+        </div>
+        </div>
+
+        <div className="max-w-7xl mx-auto px-[1.35rem] mt-14 md:mt-24">
+          <div className="grid gap-9 md:grid-cols-3 md:gap-12 text-base text-[var(--dark-muted)] leading-relaxed">
             {supportEmail && (
-              <div className={box}>
-                <div className="flex items-center gap-3 mb-3">
-                  {icon('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>')}
-                  <p className="text-xs tracking-widest uppercase text-[#A8975E]"><Txt k="contact.support.title" /></p>
-                </div>
-                <p className="leading-relaxed"><Txt k="contact.support.body" /></p>
-                <a
-                  href={`mailto:${supportEmail}`}
-                  className="mt-4 inline-flex items-center gap-2 bg-[#A8975E] text-[#F5EFE2] px-5 py-2.5 text-[11px] tracking-[0.2em] uppercase hover:bg-[#8A7A4A] transition-colors"
-                >
-                  <Txt k="contact.support.button" />
-                </a>
-                <p dir="ltr" className="mt-3 text-xs text-[#8A7E6E] break-all">{supportEmail}</p>
+              <div>
+                <h2 className="font-serif text-2xl text-[var(--dark)] mb-1.5"><Txt k="contact.support.title" /></h2>
+                <p><Txt k="contact.support.body" /></p>
+                <a href={`mailto:${supportEmail}`} dir="ltr" className="inline-flex items-center min-h-11 text-[1.05rem] text-[var(--gold-ink)] underline underline-offset-[6px] decoration-1 break-all">{supportEmail}</a>
               </div>
             )}
             {paymentNote && (
-              <div className={box}>
-                <div className="flex items-center gap-3 mb-3">
-                  {icon('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>')}
-                  <p className="text-xs tracking-widest uppercase text-[#A8975E]"><Txt k="contact.payment.title" /></p>
-                </div>
-                <p className="leading-relaxed"><RichText text={paymentNote} style={fieldSizeStyle(c, "paymentNote")} /></p>
+              <div>
+                <h2 className="font-serif text-2xl text-[var(--dark)] mb-1.5"><Txt k="contact.payment.title" /></h2>
+                <p><RichText text={paymentNote} style={fieldSizeStyle(c, "paymentNote")} /></p>
               </div>
             )}
             {shippingNote && (
-              <div className={box}>
-                <div className="flex items-center gap-3 mb-3">
-                  {icon('<path d="M1 6h14v10H1z"/><path d="M15 9h4l3 3v4h-7z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>')}
-                  <p className="text-xs tracking-widest uppercase text-[#A8975E]"><Txt k="contact.shipping.title" /></p>
-                </div>
-                <p className="leading-relaxed"><RichText text={shippingNote} style={fieldSizeStyle(c, "shippingNote")} /></p>
+              <div>
+                <h2 className="font-serif text-2xl text-[var(--dark)] mb-1.5"><Txt k="contact.shipping.title" /></h2>
+                <p><RichText text={shippingNote} style={fieldSizeStyle(c, "shippingNote")} /></p>
               </div>
             )}
           </div>
         </div>
-      </div>
       </FontScope>
       <SectionLists section={section} />
       <PageSections page="contact" position="bottom" />

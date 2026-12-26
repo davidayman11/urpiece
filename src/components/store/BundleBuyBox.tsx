@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Image from "next/image";
+import Rays from "@/components/store/Rays";
 import { useCartStore } from "@/lib/store/cart";
 import { formatPrice } from "@/lib/utils";
 import { bundlePrice } from "@/lib/bundles";
@@ -24,7 +25,6 @@ export default function BundleBuyBox({
 }: { bundle: { id: string; name: string; nameAr?: string | null; image: string; priceType: string; priceValue: number; mode?: string; pickMin?: number; pickMax?: number; items: BuyItem[] } }) {
   const t = useT();
   const lang = useLang();
-  const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -78,106 +78,122 @@ export default function BundleBuyBox({
     setTimeout(() => setAdded(false), 2500);
   };
 
+  // phone: a bar with the count, the price and the button, while the real button is off the screen
+  const main = useRef<HTMLButtonElement>(null);
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    if (!main.current) return;
+    const io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting));
+    io.observe(main.current);
+    return () => io.disconnect();
+  }, []);
+
+  const blocked = unavailable || notEnough || tooFew;
+  const pickText = tooFew ? <Txt k="bundle.pick.needMin" vars={{ min: pickMin }} /> : unavailable ? <Txt k="bundle.buy.itemOutOfStock" /> : notEnough ? <Txt k="bundle.buy.notEnough" /> : null;
+
   return (
-    <div className="space-y-6">
+    <div className="mt-8">
+      {/* one ray lights up for every piece you choose */}
       {isPick && (
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-sm font-serif text-[#1C1711]"><Txt k="bundle.pick.heading" vars={{ max: pickMax }} /></p>
-          <p className="text-xs text-[#A8975E] tracking-wide"><Txt k="bundle.pick.counter" vars={{ n: chosen.length, max: pickMax }} /></p>
+        <div className="pick-head">
+          <p className="font-serif text-[1.7rem] leading-tight text-[var(--dark)] max-w-[15ch]"><Txt k="bundle.pick.heading" vars={{ max: pickMax }} /></p>
+          <p className="pick-sun" aria-live="polite">
+            <Rays key={pickMax} count={pickMax} lit={chosen.length} full place="center" grow="none" inner={0.62} reach={0.42} />
+            <span className="tabular-nums" dir="ltr" aria-hidden="true">{chosen.length}/{pickMax}</span>
+            <span className="sr-only"><Txt k="bundle.pick.counter" vars={{ n: chosen.length, max: pickMax }} /></span>
+          </p>
         </div>
       )}
-      <div className="space-y-4">
+      <ul className={isPick ? "grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-5" : "divide-y divide-[var(--cream-darker)]"}>
         {bundle.items.map((it) => {
           const v = it.variants.find((x) => x.id === choice[it.id]);
           const on = !isPick || chosen.includes(it.id);
           const canPick = isPick && inStock(it) && (on || chosen.length < pickMax);
-          return (
-            <div key={it.id} className={`flex gap-4 border p-3 transition-colors ${on ? "bg-[#FBF8F0] border-[#E0D6BD]" : "bg-transparent border-[#E8E0CB] opacity-70"} ${isPick && chosen.includes(it.id) ? "!border-[#A8975E] ring-1 ring-[#A8975E]" : ""}`}>
-              <div className="relative w-16 h-20 shrink-0 bg-[#EDE6D4] overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {it.image && <img src={it.image} alt={L(lang, it.productName, it.productNameAr)} className="absolute inset-0 w-full h-full object-cover" />}
-              </div>
-              <div className="flex-1 min-w-0">
-                <Link href={`/product/${it.slug}`} className="font-serif text-base text-[#1C1711] hover:text-[#8A7A4A]">{L(lang, it.productName, it.productNameAr)}</Link>
-                {it.fixedVariantId || it.variants.length <= 1 ? (
-                  <p className="text-xs text-[#8A7E6E] mt-1">{v ? L(lang, v.name, v.nameAr) : ""}</p>
-                ) : (
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {it.variants.map((x) => (
-                      <button
-                        key={x.id}
-                        type="button"
-                        disabled={x.inventory <= 0}
-                        onClick={() => setChoice((c) => ({ ...c, [it.id]: x.id }))}
-                        className={`px-3 py-1.5 text-xs border transition-colors ${
-                          x.id === choice[it.id]
-                            ? "border-[#A8975E] bg-[#A8975E] text-[#F5EFE2]"
-                            : x.inventory <= 0
-                            ? "border-[#E3DAC3] text-[#B5AA92] line-through cursor-not-allowed"
-                            : "border-[#CFC4A6] bg-white/60 text-[#5A5040] hover:border-[#A8975E]"
-                        }`}
-                      >
-                        {L(lang, x.name, x.nameAr)}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              {isPick ? (
+          const itemName = L(lang, it.productName, it.productNameAr);
+          const options = it.fixedVariantId || it.variants.length <= 1 ? (
+            v && v.name ? <p className="text-[0.92rem] text-[var(--muted-ink)] mt-0.5">{L(lang, v.name, v.nameAr)}</p> : null
+          ) : isPick ? (
+            <span className="choice">
+              <select value={choice[it.id]} aria-label={itemName} onChange={(e) => setChoice((c) => ({ ...c, [it.id]: e.target.value }))}>
+                {it.variants.map((x) => <option key={x.id} value={x.id} disabled={x.inventory <= 0}>{L(lang, x.name, x.nameAr)}</option>)}
+              </select>
+              <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></svg>
+            </span>
+          ) : (
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {it.variants.map((x) => (
                 <button
-                  type="button"
-                  onClick={() => toggle(it.id)}
-                  disabled={!canPick}
-                  className={`shrink-0 self-center px-3 py-2 text-[10px] tracking-widest uppercase border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-                    chosen.includes(it.id) ? "border-[#A8975E] bg-[#A8975E] text-[#F5EFE2]" : "border-[#A8975E] text-[#8A7A4A] hover:bg-[#A8975E] hover:text-[#F5EFE2]"
-                  }`}
+                  key={x.id} type="button" disabled={x.inventory <= 0} aria-pressed={x.id === choice[it.id]}
+                  onClick={() => setChoice((c) => ({ ...c, [it.id]: x.id }))}
+                  className={`option ${x.id === choice[it.id] ? "is-on" : ""}`}
                 >
-                  {!inStock(it) ? <Txt k="bundle.buy.outOfStock" /> : chosen.includes(it.id) ? <Txt k="bundle.pick.selected" /> : <Txt k="bundle.pick.select" />}
+                  {L(lang, x.name, x.nameAr)}
                 </button>
-              ) : (
-                <span className="text-xs text-[#8A7E6E] shrink-0">{v ? formatPrice(v.price) : ""}</span>
-              )}
+              ))}
             </div>
           );
+          if (isPick) return (
+            <li key={it.id} className={`pick ${on ? "is-on" : ""}`}>
+              <button type="button" onClick={() => toggle(it.id)} disabled={!canPick} aria-pressed={on} aria-label={itemName} className="pick-btn">
+                <span className="pick-photo">{it.image && <Image src={it.image} alt="" fill sizes="(min-width: 768px) 190px, 46vw" className="object-cover" />}</span>
+                <span className="pick-label">{!inStock(it) ? <Txt k="bundle.buy.outOfStock" /> : on ? <Txt k="bundle.pick.selected" /> : <Txt k="bundle.pick.select" />}</span>
+              </button>
+              <Link href={`/product/${it.slug}`} className="mt-2 block font-serif text-[1.05rem] leading-tight text-[var(--dark)] hover:underline underline-offset-4">{itemName}</Link>
+              {on && options}
+            </li>
+          );
+          return (
+            <li key={it.id} className="flex gap-4 py-4 first:pt-0">
+              <Link href={`/product/${it.slug}`} className="relative w-20 h-24 shrink-0 bg-[var(--cream-dark)] overflow-hidden" tabIndex={-1} aria-hidden="true">
+                {it.image && <Image src={it.image} alt="" fill sizes="80px" className="object-cover" />}
+              </Link>
+              <div className="flex-1 min-w-0">
+                <Link href={`/product/${it.slug}`} className="font-serif text-[1.2rem] leading-tight text-[var(--dark)] hover:underline underline-offset-4">{itemName}</Link>
+                {options}
+              </div>
+              <span className="text-[0.95rem] text-[var(--dark-muted)] tabular-nums shrink-0">{v ? formatPrice(v.price) : ""}</span>
+            </li>
+          );
         })}
-      </div>
+      </ul>
 
-      <div className="flex items-baseline gap-3">
-        <span className="text-3xl font-serif text-[#1C1711]">{formatPrice(price)}</span>
-        {isPick && <span className="text-xs text-[#8A7E6E]"><Txt k="bundle.pick.onePrice" /></span>}
+      <p className="mt-8 flex items-baseline flex-wrap gap-x-3 font-serif text-[2.1rem] leading-none text-[var(--dark)] tabular-nums">
+        <span>{formatPrice(price)}</span>
         {!isPick && listTotal > price && (
           <>
-            <span className="text-[#8A7E6E] line-through">{formatPrice(listTotal)}</span>
-            <span className="text-[10px] tracking-[0.2em] uppercase bg-[#B23A3A] text-[#F5EFE2] px-2 py-1">
-              <Txt k="bundle.buy.save" vars={{ amount: formatPrice(listTotal - price) }} />
-            </span>
+            <s className="text-xl text-[var(--muted-ink)]">{formatPrice(listTotal)}</s>
+            <span className="font-sans text-[0.95rem] font-medium text-[var(--oxblood)]"><Txt k="bundle.buy.save" vars={{ amount: formatPrice(listTotal - price) }} /></span>
           </>
         )}
-      </div>
+        {isPick && <span className="font-sans text-[0.95rem] text-[var(--muted-ink)]"><Txt k="bundle.pick.onePrice" /></span>}
+      </p>
+      {pickText && <p className="mt-3 text-[0.95rem] text-[var(--rose-ink)]">{pickText}</p>}
 
-      {tooFew && <p className="text-xs text-[#8A7E6E]"><Txt k="bundle.pick.needMin" vars={{ min: pickMin }} /></p>}
-      {unavailable && <p className="text-xs text-[#8A7E6E]"><Txt k="bundle.buy.itemOutOfStock" /></p>}
-      {!unavailable && notEnough && <p className="text-xs text-[#C4834A]"><Txt k="bundle.buy.notEnough" /></p>}
-
-      <div className="flex gap-3">
-        <div className="flex items-center border border-[#CFC4A6] bg-white">
-          <button onClick={() => setQty((q) => Math.max(1, q - 1))} className="w-10 h-12 text-[#5A5040]" aria-label={t("bundle.buy.less")}>−</button>
-          <span className="w-8 text-center text-sm">{qty}</span>
-          <button onClick={() => setQty((q) => q + 1)} className="w-10 h-12 text-[#5A5040]" aria-label={t("bundle.buy.more")}>+</button>
+      <div className="mt-8 flex items-stretch gap-3">
+        <div className="qty">
+          <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label={t("bundle.buy.less")}>−</button>
+          <span aria-live="polite">{qty}</span>
+          <button type="button" onClick={() => setQty((q) => q + 1)} aria-label={t("bundle.buy.more")}>+</button>
         </div>
-        <button
-          onClick={add}
-          disabled={unavailable || notEnough || tooFew}
-          className="flex-1 bg-[#A8975E] text-[#F5EFE2] py-3.5 text-xs tracking-widest uppercase hover:bg-[#8A7A4A] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
+        <button ref={main} type="button" onClick={add} disabled={blocked} className={`btn btn-rays flex-1 !px-4 ${added ? "is-added" : ""}`}>
           {added ? <Txt k="bundle.buy.added" /> : unavailable ? <Txt k="bundle.buy.outOfStock" /> : <Txt k="bundle.buy.add" />}
         </button>
       </div>
-      {added && (
-        <button onClick={() => router.push("/cart")} className="text-xs tracking-widest uppercase text-[#A8975E] underline underline-offset-4">
-          <Txt k="bundle.buy.viewCart" />
+      {added && <Link href="/cart" className="ray-link mt-3"><Txt k="bundle.buy.viewCart" /></Link>}
+      <div className={`buy-bar ${away ? "is-up" : ""}`} inert={!away}>
+        <span className="min-w-0 flex items-center gap-2.5">
+          {isPick && (
+            <span className="pick-sun pick-sun-sm" aria-hidden="true">
+              <Rays key={pickMax} count={pickMax} lit={chosen.length} full place="center" grow="none" inner={0.66} reach={0.4} />
+              <span className="tabular-nums" dir="ltr">{chosen.length}/{pickMax}</span>
+            </span>
+          )}
+          <span className="font-serif text-[1.15rem] tabular-nums whitespace-nowrap">{formatPrice(price * qty)}</span>
+        </span>
+        <button type="button" onClick={add} disabled={blocked} className="btn shrink-0 !ps-5 !pe-7">
+          {added ? <Txt k="buy.added" /> : <Txt k="buy.addToCart" />}
         </button>
-      )}
+      </div>
     </div>
   );
 }

@@ -18,6 +18,9 @@ export const chromeTexts: TextDef[] = [
   { key: "nav.signIn", group: M, label: "Sign in (icon label and drawer link)", default: "Sign in" },
   { key: "nav.greeting", group: M, label: "Account icon tooltip when signed in ({name} = first name)", default: "Hi, {name}" },
   { key: "nav.cart", group: M, label: "Cart icon — label", default: "Cart" },
+  { key: "nav.search", group: M, label: "Search icon — label", default: "Search" },
+  { key: "nav.searchPlaceholder", group: M, label: "Search box — text shown before typing", default: "Ring, tulip, gold…" },
+  { key: "nav.searchClose", group: M, label: "Search box — close button (screen reader label)", default: "Close search" },
   { key: "nav.drawer.greetingAccount", group: M, label: "Drawer — signed-in link ({name} = first name)", default: "Hi, {name} · My account" },
   { key: "nav.drawer.createAccount", group: M, label: "Drawer — Create account link", default: "Create account" },
   { key: "nav.drawer.collections", group: M, label: "Drawer — Collections heading", default: "Collections" },
@@ -50,6 +53,10 @@ export const chromeTexts: TextDef[] = [
   { key: "popup.copy", group: P, label: "Popup — copy code button", default: "Copy" },
   { key: "popup.copied", group: P, label: "Popup — shown after the code is copied", default: "Copied!" },
   { key: "popup.noThanks", group: P, label: "Popup — dismiss link", default: "No thanks" },
+
+  { key: "notFound.title", group: "Page not found", label: "Page not found — heading", default: "This page has lost its ray." },
+  { key: "notFound.text", group: "Page not found", label: "Page not found — text", default: "The link may be old, or the piece may have sold out for good." },
+  { key: "notFound.button", group: "Page not found", label: "Page not found — button", default: "See all pieces" },
 
   { key: "site.title", group: "Browser tab & search results", label: "Site name shown in the browser tab and on every page title", default: "UrPiece" },
   { key: "site.description", group: "Browser tab & search results", label: "Site description shown in Google / when the link is shared", default: "Premium jewelry and accessories.", multiline: true },

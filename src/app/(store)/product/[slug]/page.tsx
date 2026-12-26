@@ -1,7 +1,14 @@
 import PageSections from "@/components/store/sections/PageSections";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { parseJson } from "@/lib/utils";
+import { formatPrice } from "@/lib/utils";
+import { cache } from "react";
+import Link from "next/link";
+import { toCard } from "@/lib/product-card";
+import { salePrice } from "@/lib/pricing";
+import { pageMeta } from "@/lib/seo";
+import { SITE_URL, jsonLd } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 import ProductGallery from "@/components/store/ProductGallery";
@@ -23,24 +30,29 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
+const getProduct = cache((slug: string) => prisma.product.findUnique({ where: { slug, isActive: true }, include: { variants: { where: { isActive: true } }, category: true } }));
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  const product = await prisma.product.findUnique({ where: { slug } });
-  if (!product) return { title: "Not Found" };
-  return { title: L(await getLang(), product.name, product.nameAr) };
+  const [{ slug }, t, lang] = await Promise.all([params, getT(), getLang()]);
+  const product = await getProduct(slug);
+  if (!product) return { title: t("notFound.title"), robots: { index: false } };
+  const name = L(lang, product.name, product.nameAr);
+  const card = toCard(product);
+  const from = card.variants.length ? Math.min(...card.variants.map((v) => salePrice(v.price, card.sale, card.saleType))) : 0;
+  const about = L(lang, product.description, product.descriptionAr);
+  return pageMeta({
+    title: name,
+    description: [`${name}${from ? ` · ${formatPrice(from)}` : ""}`, about || t("site.description")].join(". "),
+    path: `/product/${product.slug}`,
+    image: card.images[0],
+  });
 }
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
   const t = await getT();
   const lang = await getLang();
-  const product = await prisma.product.findUnique({
-    where: { slug, isActive: true },
-    include: {
-      variants: { where: { isActive: true } },
-      category: true,
-    },
-  });
+  const product = await getProduct(slug);
 
   if (!product) notFound();
 
@@ -49,11 +61,8 @@ export default async function ProductPage({ params }: Props) {
     ? await prisma.packagingOption.findMany({ where: { isActive: true, ...(chosenPackaging.length ? { id: { in: chosenPackaging } } : {}) }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] })
     : [];
 
-  // Increment view count
-  await prisma.product.update({
-    where: { id: product.id },
-    data: { views: { increment: 1 } },
-  });
+  // Count the view once the page has been sent: shoppers never wait for it, and a failed count never breaks the page
+  after(() => prisma.product.update({ where: { id: product.id }, data: { views: { increment: 1 } } }).then(() => {}, () => {}));
 
   const images = parseImgs(product.images);
   const variantImages = Object.fromEntries(product.variants.map((v) => [v.id, parseImgs(v.images)]));
@@ -70,69 +79,66 @@ export default async function ProductPage({ params }: Props) {
     ...parseSections((await getTexts())["product.extraSections"]),
   ].filter((x) => x.title || x.body);
 
+  const name = L(lang, product.name, product.nameAr);
+  const card = toCard(product);
+  const shopPrices = card.variants.map((v) => salePrice(v.price, card.sale, card.saleType));
+  const url = `${SITE_URL}/product/${product.slug}`;
+  const about = L(lang, product.description, product.descriptionAr);
+  const crumbs = [
+    { name: t("nav.menu.shop"), item: `${SITE_URL}/shop` },
+    ...(product.category ? [{ name: L(lang, product.category.name, product.category.nameAr), item: `${SITE_URL}/shop?category=${product.category.slug}` }] : []),
+    { name, item: url },
+  ];
+  const data = [
+    {
+      "@context": "https://schema.org", "@type": "Product", name, url, brand: { "@type": "Brand", name: "UrPiece" },
+      image: [...new Set([...images, ...Object.values(variantImages).flat()])].slice(0, 6),
+      ...(about ? { description: about } : {}),
+      ...(shopPrices.length ? {
+        offers: {
+          "@type": "AggregateOffer", priceCurrency: "EGP", lowPrice: Math.min(...shopPrices), highPrice: Math.max(...shopPrices), offerCount: shopPrices.length,
+          availability: `https://schema.org/${isOutOfStock ? "OutOfStock" : "InStock"}`, url,
+        },
+      } : {}),
+    },
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, ...c })) },
+  ];
+
   return (
-    <div data-font-area="product" className="pt-20 pb-24 bg-[#F5EFE2]">
+    <div data-font-area="product" className="pt-[60px] pb-12">
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(data)} />
       <PageSections page="product" targetId={product.id} position="top" />
-      <div className="max-w-7xl mx-auto px-6">
-        <VariantSelectionProvider initialVariantId={product.variants[0]?.id || ""}>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-12 lg:gap-20">
-          {/* Gallery */}
-          <ProductGallery images={images} variantImages={variantImages} name={L(lang, product.name, product.nameAr)} variants={product.variants} />
+      <div className="max-w-7xl mx-auto md:px-[1.35rem] md:pt-6">
+        <VariantSelectionProvider initialVariantId={(product.variants.find((v) => v.inventory > 0) ?? product.variants[0])?.id || ""}>
+        <div className="grid grid-cols-1 md:grid-cols-[1.08fr_1fr] gap-7 md:gap-12 lg:gap-20">
+          <div className="gallery">
+            <ProductGallery productId={product.id} images={images} variantImages={variantImages} name={name} variants={product.variants} />
+          </div>
 
-          {/* Info */}
-          <div className="md:pt-8">
+          <div className="px-[1.35rem] md:px-0 md:pt-6">
             {product.category && (
-              <p className="text-xs tracking-[0.3em] uppercase text-[#A8975E] mb-3">
-                {L(lang, product.category.name, product.category.nameAr)}
-              </p>
+              <Link href={`/shop?category=${product.category.slug}`} className="eyebrow inline-flex items-center min-h-11">{L(lang, product.category.name, product.category.nameAr)}</Link>
             )}
-            <h1 className="font-serif text-4xl md:text-5xl font-light text-[#1C1711] leading-tight">
-              {L(lang, product.name, product.nameAr)}
-            </h1>
+            <h1 className="font-serif text-[2.6rem] md:text-[3.6rem] font-light text-[var(--dark)] leading-[1] tracking-[-0.012em] text-balance">{name}</h1>
 
-            {/* Stock & views row */}
-            <div className="mt-4 flex items-center gap-4 flex-wrap">
-              {isOutOfStock ? (
-                <span className="inline-flex items-center gap-1.5 bg-[#1C1711] text-[#F5EFE2] text-[10px] tracking-[0.2em] uppercase px-3 py-1">
-                  <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
-                    <circle cx="4" cy="4" r="3" fill="#8A7E6E"/>
-                  </svg>
-                  <Txt k="product.outOfStock" />
-                </span>
-              ) : isLowStock ? (
-                <span className="inline-flex items-center gap-1.5 bg-[#8A5C2E]/10 border border-[#8A5C2E]/30 text-[#8A5C2E] text-[10px] tracking-[0.2em] uppercase px-3 py-1">
-                  <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
-                    <circle cx="4" cy="4" r="3" fill="#C4834A"/>
-                  </svg>
-                  <Txt k="product.lowStock" vars={{ count: totalInventory }} />
-                </span>
-              ) : null}
-              <span className="text-[11px] text-[#A8975E] flex items-center gap-1.5">
-                <svg width="13" height="10" viewBox="0 0 13 10" fill="none">
-                  <ellipse cx="6.5" cy="5" rx="6" ry="4" stroke="currentColor" strokeWidth="1.1"/>
-                  <circle cx="6.5" cy="5" r="1.8" fill="currentColor"/>
-                </svg>
-                {viewCount.toLocaleString()} {viewCount === 1 ? <Txt k="product.viewSingular" /> : <Txt k="product.viewPlural" />}
-              </span>
+            <div className="mt-4 flex items-center gap-x-5 gap-y-1 flex-wrap text-[0.95rem]">
+              {isOutOfStock ? <span className="font-medium text-[var(--dark)]"><Txt k="product.outOfStock" /></span>
+                : isLowStock ? <span className="font-medium text-[var(--rose-ink)]"><Txt k="product.lowStock" vars={{ count: totalInventory }} /></span> : null}
+              <span className="text-[var(--muted-ink)] tabular-nums">{viewCount.toLocaleString("en-US")} {viewCount === 1 ? <Txt k="product.viewSingular" /> : <Txt k="product.viewPlural" />}</span>
             </div>
-
-            {(product.description || product.descriptionAr) && (
-              <p className="mt-6 text-sm text-[#5A5040] leading-relaxed">{L(lang, product.description, product.descriptionAr)}</p>
-            )}
 
             <AddToCartButton product={product as Parameters<typeof AddToCartButton>[0]["product"]} packaging={packagingOptions.map((o) => ({ id: o.id, name: o.name, nameAr: o.nameAr, image: o.image, price: o.price, freeAbove: o.freeAbove, minItemPrice: o.minItemPrice }))} />
 
-            {/* Details */}
-            <div className="mt-8 pt-8 border-t border-[#EDE6D4] space-y-4">
+            {about && <p className="mt-9 text-base text-[var(--dark-muted)] leading-relaxed whitespace-pre-line max-w-[56ch]">{about}</p>}
+
+            <div className="mt-8">
               {sections.map((sec, i) => (
-                <details key={i} className="group">
-                  <summary className="flex items-center justify-between cursor-pointer text-xs tracking-widest uppercase text-[#5A5040] py-2">
+                <details key={i} className="fold group">
+                  <summary>
                     <span>{sec.tk ? <Txt k={sec.tk} /> : <RichText text={sec.title} />}</span>
-                    <svg className="group-open:rotate-180 transition-transform" width="12" height="8" viewBox="0 0 12 8" fill="none">
-                      <path d="M1 1l5 5 5-5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-                    </svg>
+                    <svg width="18" height="18" viewBox="-9 -9 18 18" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden="true"><path d="M-7 0H7" /><path d="M0-7V7" className="transition-transform duration-500 group-open:rotate-90" /></svg>
                   </summary>
-                  <p className="mt-3 text-sm text-[#8A7E6E] leading-relaxed whitespace-pre-line">{sec.bk ? <Txt k={sec.bk} /> : <RichText text={sec.body} />}</p>
+                  <p>{sec.bk ? <Txt k={sec.bk} /> : <RichText text={sec.body} />}</p>
                 </details>
               ))}
             </div>

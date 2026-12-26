@@ -1,5 +1,6 @@
 "use client";
 
+import Rays from "@/components/store/Rays";
 import { useState, useEffect } from "react";
 import { useCartStore } from "@/lib/store/cart";
 import { formatPrice } from "@/lib/utils";
@@ -30,6 +31,14 @@ interface SavedAddress {
   id: string; label: string; fullName: string; phone: string; governorate: string;
   city: string; building: string; street: string; isDefault: boolean;
 }
+
+const STEPS: CheckoutStep[] = ["details", "payment", "confirm"];
+
+const GiftIcon = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" className="inline-block align-[-0.15em] me-1" aria-hidden="true">
+    <path d="M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20M12 7.5C10 4 6.5 4 6.5 5.8S9.5 7.5 12 7.5zM12 7.5c2-3.5 5.5-3.5 5.5-1.7S14.500 7.5 12 7.5z" />
+  </svg>
+);
 
 export default function CheckoutPage() {
   const t = useT();
@@ -239,7 +248,7 @@ export default function CheckoutPage() {
   const isRequired = (field: string) =>
     (field === "city" && hasZones) || (field === "governorate" && adminDriven) || modes[field as keyof FieldModes] === "required";
   const mark = (required: boolean) =>
-    required ? <span className="text-[#A8975E]">*</span> : <span className="normal-case tracking-normal text-[#C4B8A0]"><Txt k="checkout.fields.optional" /></span>;
+    required ? <span className="text-[var(--gold-ink)]">*</span> : <span className="normal-case tracking-normal text-[#C4B8A0]"><Txt k="checkout.fields.optional" /></span>;
   const orderOf = (key: string) => {
     const i = (paySettings.fieldOrder || []).indexOf(key);
     return i === -1 ? 999 : i;
@@ -271,50 +280,43 @@ export default function CheckoutPage() {
   if (items.length === 0) return null;
 
   return (
-    <div data-font-area="checkout" className="pt-28 pb-24 min-h-screen">
-      <div className="max-w-5xl mx-auto px-6">
-        <h1 className="font-serif text-4xl font-light text-[#1C1711] mb-10"><Txt k="checkout.title" /></h1>
+    <div data-font-area="checkout" className="pt-32 md:pt-36 pb-24 min-h-screen">
+      <div className="max-w-7xl mx-auto px-[1.35rem]">
+        <h1 className="font-serif text-[3.2rem] md:text-[5rem] font-light leading-[0.95] tracking-[-0.018em] text-[#1C1711] mb-8"><Txt k="checkout.title" /></h1>
 
-        {/* Steps */}
-        <div className="flex items-center gap-2 mb-10 text-xs tracking-widest uppercase">
-          {(["details", "payment", "confirm"] as CheckoutStep[]).map((s, i) => (
-            <div key={s} className="flex items-center gap-2">
-              {i > 0 && <div className="w-8 h-px bg-[#EDE6D4]" />}
-              <span
-                className={
-                  step === s
-                    ? "text-[#1C1711] border-b border-[#A8975E] pb-1"
-                    : (["details", "payment", "confirm"] as CheckoutStep[]).indexOf(s) < (["details", "payment", "confirm"] as CheckoutStep[]).indexOf(step)
-                    ? "text-[#A8975E]"
-                    : "text-[#A59C88]"
-                }
-              >
-                <Txt k={`checkout.steps.${s}`} />
-              </span>
-            </div>
-          ))}
-        </div>
+        {/* Steps: one ray each */}
+        <ol className="steps">
+          {STEPS.map((st, i) => {
+            const at = STEPS.indexOf(step);
+            return (
+              <li key={st} className={i === at ? "is-on" : i < at ? "is-done" : ""} aria-current={i === at ? "step" : undefined}>
+                <i aria-hidden="true" />
+                <Txt k={`checkout.steps.${st}`} />
+              </li>
+            );
+          })}
+        </ol>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-16">
           <div className="lg:col-span-2">
             {/* Step 1: Details */}
             {step === "details" && (
               <div className="space-y-5">
                 <div>
                   <h2 className="font-serif text-2xl text-[#1C1711]"><Txt k="checkout.details.title" /></h2>
-                  <p className="text-xs text-[#8A7E6E] mt-1"><Txt k="checkout.details.subtitle" /></p>
+                  <p className="text-[0.88rem] text-[var(--muted-ink)] mt-1"><Txt k="checkout.details.subtitle" /></p>
                 </div>
 
                 {!signedIn && (
-                  <p className="text-xs text-[#5A5040] bg-[#FBF8F0] border border-[#E0D6BD] px-4 py-3">
+                  <p className="text-[0.88rem] text-[#5A5040] bg-[#FBF8F0] border border-[#E0D6BD] px-4 py-3">
                     <Txt k="checkout.guest.banner" />{" "}
-                    <Link href="/account/login?next=/checkout" className="text-[#A8975E] underline underline-offset-4"><Txt k="checkout.guest.signIn" /></Link>
+                    <Link href="/account/login?next=/checkout" className="text-[var(--gold-ink)] underline underline-offset-4"><Txt k="checkout.guest.signIn" /></Link>
                   </p>
                 )}
 
                 {addresses.length > 0 && (
                   <div>
-                    <p className="text-xs tracking-widest uppercase text-[#5A5040] mb-2"><Txt k="checkout.details.deliverTo" /></p>
+                    <p className="text-sm text-[#5A5040] mb-2"><Txt k="checkout.details.deliverTo" /></p>
                     <div className="grid sm:grid-cols-2 gap-3">
                       {addresses.map((a) => (
                         <button
@@ -327,12 +329,12 @@ export default function CheckoutPage() {
                         >
                           <span className="flex items-center justify-between gap-2">
                             <span className="text-[#1C1711] font-medium truncate">{a.label || a.fullName}</span>
-                            {a.isDefault && <span className="text-[9px] tracking-[0.2em] uppercase text-[#A8975E] shrink-0"><Txt k="checkout.details.default" /></span>}
+                            {a.isDefault && <span className="text-sm text-[var(--gold-ink)] shrink-0"><Txt k="checkout.details.default" /></span>}
                           </span>
-                          <span className="block text-[#8A7E6E] mt-1">
+                          <span className="block text-[var(--muted-ink)] mt-1">
                             {[a.building && t("checkout.details.buildingPrefix", { building: a.building }), a.street, a.city, a.governorate].filter(Boolean).join(", ")}
                           </span>
-                          <span className="block text-[#8A7E6E]">{a.phone}</span>
+                          <span className="block text-[var(--muted-ink)]">{a.phone}</span>
                         </button>
                       ))}
                       <button
@@ -342,7 +344,7 @@ export default function CheckoutPage() {
                           selectedAddr === "new" ? "border-[#A8975E] bg-[#A8975E]/5" : "border-dashed border-[#C9BE9F] hover:border-[#A8975E]"
                         }`}
                       >
-                        <span className="text-[#A8975E]"><Txt k="checkout.details.useNewAddress" /></span>
+                        <span className="text-[var(--gold-ink)]"><Txt k="checkout.details.useNewAddress" /></span>
                       </button>
                     </div>
                   </div>
@@ -351,7 +353,7 @@ export default function CheckoutPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   {textFields.map(({ field, labelKey, type, placeholder, autoComplete, inputMode, full }) => (
                     <div key={field} className={full ? "sm:col-span-2" : ""} style={{ order: orderOf(field) }}>
-                      <label htmlFor={field} className="text-xs tracking-widest uppercase text-[#5A5040] mb-1.5 block">
+                      <label htmlFor={field} className="text-sm text-[#5A5040] mb-1.5 block">
                         <Txt k={labelKey} /> {mark(isRequired(field))}
                       </label>
                       <input
@@ -367,13 +369,13 @@ export default function CheckoutPage() {
                         aria-invalid={!!fieldError(field)}
                         className={`${field === "email" && signedIn ? `${inputBase} bg-[#EFE8D6] text-[#7A705E] cursor-not-allowed` : inputCls} ${fieldError(field) ? "border-red-400" : "border-[#CFC4A6] hover:border-[#B8AB85] focus:border-[#A8975E] focus:ring-2 focus:ring-[#A8975E]/20"}`}
                       />
-                      {fieldError(field) && <p className="text-[11px] text-red-600 mt-1">{fieldError(field)}</p>}
+                      {fieldError(field) && <p className="text-[0.85rem] text-red-600 mt-1">{fieldError(field)}</p>}
                     </div>
                   ))}
 
                   {!isHidden("governorate") && (
                     <div className="sm:col-span-2" style={{ order: orderOf("governorate") }}>
-                      <label htmlFor="governorate" className="text-xs tracking-widest uppercase text-[#5A5040] mb-1.5 block">
+                      <label htmlFor="governorate" className="text-sm text-[#5A5040] mb-1.5 block">
                         <Txt k="checkout.fields.governorate" /> {mark(isRequired("governorate"))}
                       </label>
                       <div className="relative">
@@ -392,17 +394,17 @@ export default function CheckoutPage() {
                             </option>
                           ))}
                         </select>
-                        <svg className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#A8975E]" width="12" height="8" viewBox="0 0 12 8" fill="none">
+                        <svg className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--gold-ink)]" width="12" height="8" viewBox="0 0 12 8" fill="none">
                           <path d="M1 1l5 5 5-5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
                         </svg>
                       </div>
-                      {fieldError("governorate") && <p className="text-[11px] text-red-600 mt-1">{fieldError("governorate")}</p>}
+                      {fieldError("governorate") && <p className="text-[0.85rem] text-red-600 mt-1">{fieldError("governorate")}</p>}
                     </div>
                   )}
 
                   {!isHidden("city") && (
                   <div className="sm:col-span-2" style={{ order: orderOf("city") }}>
-                    <label htmlFor="city" className="text-xs tracking-widest uppercase text-[#5A5040] mb-1.5 block">
+                    <label htmlFor="city" className="text-sm text-[#5A5040] mb-1.5 block">
                       <Txt k="checkout.fields.city" /> {mark(isRequired("city"))}
                     </label>
                     {hasZones ? (
@@ -428,7 +430,7 @@ export default function CheckoutPage() {
                             ))}
                             {adminDriven && <option value="__other__"><Txt k="checkout.fields.cityOther" /></option>}
                           </select>
-                          <svg className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#A8975E]" width="12" height="8" viewBox="0 0 12 8" fill="none">
+                          <svg className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--gold-ink)]" width="12" height="8" viewBox="0 0 12 8" fill="none">
                             <path d="M1 1l5 5 5-5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
                           </svg>
                         </div>
@@ -457,9 +459,9 @@ export default function CheckoutPage() {
                         className={`${inputCls} border-[#CFC4A6] hover:border-[#B8AB85] focus:border-[#A8975E] focus:ring-2 focus:ring-[#A8975E]/20`}
                       />
                     )}
-                    {fieldError("city") && <p className="text-[11px] text-red-600 mt-1">{fieldError("city")}</p>}
+                    {fieldError("city") && <p className="text-[0.85rem] text-red-600 mt-1">{fieldError("city")}</p>}
                     {(adminDriven ? form.governorate : form.city) && hasZones && (
-                      <p className="text-[11px] text-[#8A7E6E] mt-1.5">
+                      <p className="text-[0.85rem] text-[var(--muted-ink)] mt-1.5">
                         <Txt k="checkout.fields.deliveryTo" vars={{ place: adminDriven ? govLabel(form.governorate) : cityLabel(form.city), fee: shippingFee > 0 ? formatPrice(shippingFee) : t("checkout.fields.deliveryFree") }} />
                         {freeShippingApplied && cityFee > 0 ? " " + t("checkout.fields.freeShippingApplied") : ""}
                       </p>
@@ -469,7 +471,7 @@ export default function CheckoutPage() {
 
                   {customFields.map((f) => (
                     <div key={f.id} className="sm:col-span-2" style={{ order: orderOf(`c:${f.id}`) }}>
-                      <label htmlFor={`c_${f.id}`} className="text-xs tracking-widest uppercase text-[#5A5040] mb-1.5 block">
+                      <label htmlFor={`c_${f.id}`} className="text-sm text-[#5A5040] mb-1.5 block">
                         {L(lang, f.label, f.labelAr)} {mark(f.required)}
                       </label>
                       {f.type === "textarea" ? (
@@ -494,7 +496,7 @@ export default function CheckoutPage() {
                             <option value=""><Txt k="checkout.fields.selectPlaceholder" /></option>
                             {(f.options || []).map((o, oi) => <option key={o} value={o}>{L(lang, o, f.optionsAr?.[oi])}</option>)}
                           </select>
-                          <svg className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#A8975E]" width="12" height="8" viewBox="0 0 12 8" fill="none">
+                          <svg className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--gold-ink)]" width="12" height="8" viewBox="0 0 12 8" fill="none">
                             <path d="M1 1l5 5 5-5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
                           </svg>
                         </div>
@@ -509,7 +511,7 @@ export default function CheckoutPage() {
                           className={`${inputCls} ${customError(f) ? "border-red-400" : "border-[#CFC4A6] hover:border-[#B8AB85] focus:border-[#A8975E] focus:ring-2 focus:ring-[#A8975E]/20"}`}
                         />
                       )}
-                      {customError(f) && <p className="text-[11px] text-red-600 mt-1">{customError(f)}</p>}
+                      {customError(f) && <p className="text-[0.85rem] text-red-600 mt-1">{customError(f)}</p>}
                     </div>
                   ))}
                 </div>
@@ -523,7 +525,7 @@ export default function CheckoutPage() {
 
                 {/* Order note */}
                 <div>
-                  <label className="block text-xs tracking-widest uppercase text-[#A8975E] mb-2">
+                  <label className="block text-sm text-[var(--gold-ink)] mb-2">
                     <Txt k="checkout.note.label" /> <span className="normal-case tracking-normal text-[#C4B8A0]"><Txt k="checkout.fields.optional" /></span>
                   </label>
                   <textarea
@@ -538,10 +540,10 @@ export default function CheckoutPage() {
 
                 {/* Photos for the order */}
                 <div>
-                  <label className="block text-xs tracking-widest uppercase text-[#A8975E] mb-2">
+                  <label className="block text-sm text-[var(--gold-ink)] mb-2">
                     <Txt k="checkout.photos.label" /> <span className="normal-case tracking-normal text-[#C4B8A0]"><Txt k="checkout.fields.optional" /></span>
                   </label>
-                  <p className="text-xs text-[#8A7E6E] mb-3"><Txt k="checkout.photos.hint" /></p>
+                  <p className="text-[0.88rem] text-[var(--muted-ink)] mb-3"><Txt k="checkout.photos.hint" /></p>
                   <div className="flex flex-wrap gap-3">
                     {photos.map((p, i) => (
                       <div key={p.url} className="relative w-20 h-20 border border-[#CFC4A6] bg-white overflow-hidden">
@@ -551,20 +553,20 @@ export default function CheckoutPage() {
                           type="button"
                           aria-label={t("checkout.photos.remove")}
                           onClick={() => setPhotos((cur) => cur.filter((_, j) => j !== i))}
-                          className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white text-xs leading-5"
+                          className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white text-[0.88rem] leading-5"
                         >
                           ×
                         </button>
                       </div>
                     ))}
                     {photos.length < 3 && (
-                      <label className="w-20 h-20 border border-dashed border-[#CFC4A6] bg-white text-[#A8975E] text-[11px] text-center flex items-center justify-center cursor-pointer hover:border-[#A8975E] px-1">
+                      <label className="w-20 h-20 border border-dashed border-[#CFC4A6] bg-white text-[var(--gold-ink)] text-[0.85rem] text-center flex items-center justify-center cursor-pointer hover:border-[#A8975E] px-1">
                         <Txt k="checkout.photos.add" />
                         <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
                       </label>
                     )}
                   </div>
-                  {photoError && <p className="text-xs text-[#9A3328] mt-2"><Txt k="checkout.photos.invalid" /></p>}
+                  {photoError && <p className="text-[0.88rem] text-[#9A3328] mt-2"><Txt k="checkout.photos.invalid" /></p>}
                 </div>
 
                 {/* Promo */}
@@ -578,21 +580,21 @@ export default function CheckoutPage() {
                   />
                   <button
                     onClick={applyPromo}
-                    className="px-6 py-3 bg-[#1C1711] text-[#F5EFE2] text-xs tracking-widest uppercase hover:bg-[#5A5040] transition-colors"
+                    className="btn"
                   >
                     <Txt k="checkout.promo.apply" />
                   </button>
                 </div>
-                {promoError && <p className="text-xs text-red-600">{promoError}</p>}
+                {promoError && <p className="text-[0.88rem] text-red-600">{promoError}</p>}
                 {quote?.promoNeedsLogin && !signedIn && (
-                  <p className="text-xs">
-                    <Link href="/account/login?next=/checkout" className="text-[#A8975E] underline underline-offset-4"><Txt k="checkout.promo.signIn" /></Link>{" "}
+                  <p className="text-[0.88rem]">
+                    <Link href="/account/login?next=/checkout" className="text-[var(--gold-ink)] underline underline-offset-4"><Txt k="checkout.promo.signIn" /></Link>{" "}
                     <Txt k="checkout.promo.or" />{" "}
-                    <Link href="/account/register?next=/checkout" className="text-[#A8975E] underline underline-offset-4"><Txt k="checkout.promo.createAccount" /></Link>
+                    <Link href="/account/register?next=/checkout" className="text-[var(--gold-ink)] underline underline-offset-4"><Txt k="checkout.promo.createAccount" /></Link>
                   </p>
                 )}
                 {promoData && (
-                  <p className="text-xs text-green-700">
+                  <p className="text-[0.88rem] text-green-700">
                     <Txt k="checkout.promo.applied" vars={{ amount: formatPrice(promoData.discount) }} />
                   </p>
                 )}
@@ -606,7 +608,7 @@ export default function CheckoutPage() {
                     if (customFields.some((f) => customError({ ...f }) || (f.required && !(customValues[f.id] || "").trim()))) return;
                     setStep("payment");
                   }}
-                  className="w-full bg-[#A8975E] text-[#F5EFE2] py-3.5 text-xs tracking-widest uppercase hover:bg-[#8A7A4A] transition-colors"
+                  className="btn w-full"
                 >
                   <Txt k="checkout.details.continueButton" />
                 </button>
@@ -618,31 +620,31 @@ export default function CheckoutPage() {
               <div className="space-y-6">
                 <h2 className="font-serif text-2xl text-[#1C1711]"><Txt k="checkout.payment.title" /></h2>
                 <div className="bg-[#EDE6D4] p-6 space-y-3">
-                  <p className="text-xs tracking-widest uppercase text-[#A8975E]"><Txt k="checkout.payment.instructionsTitle" /></p>
+                  <p className="text-sm text-[var(--gold-ink)]"><Txt k="checkout.payment.instructionsTitle" /></p>
                   <p className="text-sm text-[#5A5040] leading-relaxed">
                     {L(lang, paySettings.instructions, paySettings.instructionsAr) ||
                       <Txt k="checkout.payment.instructionsDefault" />}
                   </p>
                   {paySettings.instapayId && (
                     <div className="mt-4 p-4 bg-[#F5EFE2] text-center">
-                      <p className="text-xs text-[#8A7E6E] mb-1"><Txt k="checkout.payment.instapayId" /></p>
+                      <p className="text-[0.88rem] text-[var(--muted-ink)] mb-1"><Txt k="checkout.payment.instapayId" /></p>
                       <p className="text-lg font-medium text-[#1C1711]">{paySettings.instapayId}</p>
                     </div>
                   )}
                   {paySettings.instapayPhone && (
                     <div className="p-4 bg-[#F5EFE2] text-center">
-                      <p className="text-xs text-[#8A7E6E] mb-1"><Txt k="checkout.payment.phone" /></p>
+                      <p className="text-[0.88rem] text-[var(--muted-ink)] mb-1"><Txt k="checkout.payment.phone" /></p>
                       <p className="text-lg font-medium text-[#1C1711]">{paySettings.instapayPhone}</p>
                     </div>
                   )}
                   {(paySettings.extraFields || []).map((f) => (
                     <div key={f.id} className="p-4 bg-[#F5EFE2] text-center">
-                      {f.label && <p className="text-xs text-[#8A7E6E] mb-1">{L(lang, f.label, f.labelAr)}</p>}
+                      {f.label && <p className="text-[0.88rem] text-[var(--muted-ink)] mb-1">{L(lang, f.label, f.labelAr)}</p>}
                       {f.type === "qr" && f.value ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={f.value} alt={L(lang, f.label, f.labelAr) || t("checkout.payment.qrAlt")} className="mx-auto w-44 h-44 object-contain" />
                       ) : f.type === "link" && f.value ? (
-                        <a href={f.value} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-[#A8975E] underline break-all">
+                        <a href={f.value} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-[var(--gold-ink)] underline break-all">
                           {f.value}
                         </a>
                       ) : (
@@ -652,12 +654,12 @@ export default function CheckoutPage() {
                   ))}
                   {dep?.enabled && (
                     <fieldset className="mt-4 space-y-2">
-                      <legend className="text-xs tracking-widest uppercase text-[#A8975E] mb-2"><Txt k="checkout.payment.howToPay" /></legend>
+                      <legend className="text-sm text-[var(--gold-ink)] mb-2"><Txt k="checkout.payment.howToPay" /></legend>
                       <label className={`flex items-start gap-3 p-4 bg-[#F5EFE2] border cursor-pointer ${usingDeposit ? "border-[#A8975E]" : "border-transparent"}`}>
                         <input type="radio" name="payOption" className="mt-1" checked={usingDeposit} onChange={() => setPayOption("deposit")} />
                         <span className="text-sm">
                           <span className="block text-[#1C1711] font-medium"><Txt k="checkout.payment.depositOption" vars={{ amount: formatPrice(dep.amount) }} /></span>
-                          <span className="block text-[#8A7E6E] mt-0.5"><Txt k="checkout.payment.depositRemaining" vars={{ amount: formatPrice(dep.balance) }} /></span>
+                          <span className="block text-[var(--muted-ink)] mt-0.5"><Txt k="checkout.payment.depositRemaining" vars={{ amount: formatPrice(dep.balance) }} /></span>
                         </span>
                       </label>
                       {dep.allowFull && (
@@ -665,24 +667,24 @@ export default function CheckoutPage() {
                           <input type="radio" name="payOption" className="mt-1" checked={!usingDeposit} onChange={() => setPayOption("full")} />
                           <span className="text-sm">
                             <span className="block text-[#1C1711] font-medium"><Txt k="checkout.payment.fullOption" vars={{ amount: formatPrice(finalTotal) }} /></span>
-                            <span className="block text-[#8A7E6E] mt-0.5"><Txt k="checkout.payment.fullNote" /></span>
+                            <span className="block text-[var(--muted-ink)] mt-0.5"><Txt k="checkout.payment.fullNote" /></span>
                           </span>
                         </label>
                       )}
                     </fieldset>
                   )}
                   <div className="mt-4 p-4 bg-[#A8975E] text-center">
-                    <p className="text-xs text-[#F5EFE2]/70 mb-1">{usingDeposit ? <Txt k="checkout.payment.depositToTransfer" /> : <Txt k="checkout.payment.amountToTransfer" />}</p>
+                    <p className="text-[0.88rem] text-[#F5EFE2]/70 mb-1">{usingDeposit ? <Txt k="checkout.payment.depositToTransfer" /> : <Txt k="checkout.payment.amountToTransfer" />}</p>
                     <p className="text-2xl font-serif text-[#F5EFE2]">{formatPrice(payNow)}</p>
-                    {usingDeposit && <p className="text-xs text-[#F5EFE2]/80 mt-1"><Txt k="checkout.payment.onDeliveryPlus" vars={{ amount: formatPrice(dueOnDelivery) }} /></p>}
+                    {usingDeposit && <p className="text-[0.88rem] text-[#F5EFE2]/80 mt-1"><Txt k="checkout.payment.onDeliveryPlus" vars={{ amount: formatPrice(dueOnDelivery) }} /></p>}
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-xs tracking-widest uppercase text-[#5A5040] mb-1 block">
+                  <label className="text-sm text-[#5A5040] mb-1 block">
                     <Txt k="checkout.payment.uploadLabel" /> <span className="text-[#B23A3A]" aria-hidden="true">*</span>
                   </label>
-                  <p className="text-[11px] text-[#8A7E6E] mb-2"><Txt k="checkout.payment.uploadRequired" /></p>
+                  <p className="text-[0.85rem] text-[var(--muted-ink)] mb-2"><Txt k="checkout.payment.uploadRequired" /></p>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -696,9 +698,9 @@ export default function CheckoutPage() {
                     }}
                     aria-required="true"
                     aria-invalid={shotError}
-                    className={`w-full border border-dashed ${shotError ? "border-[#B23A3A] bg-[#B23A3A]/5" : "border-[#A8975E] bg-white/60"} p-5 text-xs text-[#5A5040] cursor-pointer hover:border-[#8A7A4A] transition-colors file:mr-4 file:border-0 file:bg-[#1C1711] file:text-[#F5EFE2] file:px-4 file:py-2 file:text-[10px] file:tracking-[0.2em] file:uppercase file:cursor-pointer hover:file:bg-[#5A5040]`}
+                    className={`w-full border border-dashed ${shotError ? "border-[#B23A3A] bg-[#B23A3A]/5" : "border-[#A8975E] bg-white/60"} p-5 text-sm text-[#5A5040] cursor-pointer hover:border-[#8A7A4A] transition-colors file:mr-4 file:border-0 file:bg-[#1C1711] file:text-[#F5EFE2] file:px-4 file:py-2 file:text-[10px] file:tracking-[0.2em] file:uppercase file:cursor-pointer hover:file:bg-[#5A5040]`}
                   />
-                  {shotError && <p role="alert" className="mt-2 text-xs text-[#B23A3A]"><Txt k="checkout.err.uploadScreenshot" /></p>}
+                  {shotError && <p role="alert" className="mt-2 text-[0.88rem] text-[#B23A3A]"><Txt k="checkout.err.uploadScreenshot" /></p>}
                   {screenshotPreview && (
                     <div className="mt-3 relative w-full h-48">
                       <Image src={screenshotPreview} alt={t("checkout.payment.screenshotAlt")} fill className="object-contain" />
@@ -709,7 +711,7 @@ export default function CheckoutPage() {
                 <div className="flex gap-3">
                   <button
                     onClick={() => setStep("details")}
-                    className="px-6 py-3 border border-[#CFC4A6] bg-white/50 text-xs tracking-widest uppercase text-[#5A5040] hover:border-[#A8975E] transition-colors"
+                    className="px-6 py-3 border border-[#CFC4A6] bg-white/50 text-sm text-[#5A5040] hover:border-[#A8975E] transition-colors"
                   >
                     <Txt k="checkout.payment.back" />
                   </button>
@@ -719,7 +721,7 @@ export default function CheckoutPage() {
                       setStep("confirm");
                     }}
                     aria-disabled={!screenshotFile}
-                    className={`flex-1 bg-[#A8975E] text-[#F5EFE2] py-3 text-xs tracking-widest uppercase transition-colors ${screenshotFile ? "hover:bg-[#8A7A4A]" : "opacity-50 cursor-not-allowed"}`}
+                    className={`btn flex-1 ${screenshotFile ? "" : "opacity-50 cursor-not-allowed"}`}
                   >
                     <Txt k="checkout.payment.reviewButton" />
                   </button>
@@ -732,14 +734,14 @@ export default function CheckoutPage() {
               <div className="space-y-6">
                 <h2 className="font-serif text-2xl text-[#1C1711]"><Txt k="checkout.confirm.title" /></h2>
                 <div className="bg-[#EDE6D4] p-5 space-y-2 text-sm">
-                  {form.name && <p><span className="text-[#8A7E6E]"><Txt k="checkout.confirm.name" /></span> {form.name}</p>}
-                  {form.email && <p><span className="text-[#8A7E6E]"><Txt k="checkout.confirm.email" /></span> {form.email}</p>}
-                  {form.phone && <p><span className="text-[#8A7E6E]"><Txt k="checkout.confirm.phone" /></span> {form.phone}</p>}
+                  {form.name && <p><span className="text-[var(--muted-ink)]"><Txt k="checkout.confirm.name" /></span> {form.name}</p>}
+                  {form.email && <p><span className="text-[var(--muted-ink)]"><Txt k="checkout.confirm.email" /></span> {form.email}</p>}
+                  {form.phone && <p><span className="text-[var(--muted-ink)]"><Txt k="checkout.confirm.phone" /></span> {form.phone}</p>}
                   {(form.address || form.city || form.governorate || form.building) && (
-                    <p><span className="text-[#8A7E6E]"><Txt k="checkout.confirm.address" /></span> {formatAddress(form)}</p>
+                    <p><span className="text-[var(--muted-ink)]"><Txt k="checkout.confirm.address" /></span> {formatAddress(form)}</p>
                   )}
                   {customFields.filter((f) => (customValues[f.id] || "").trim()).map((f) => (
-                    <p key={f.id}><span className="text-[#8A7E6E]">{L(lang, f.label, f.labelAr)}:</span> {customValues[f.id]}</p>
+                    <p key={f.id}><span className="text-[var(--muted-ink)]">{L(lang, f.label, f.labelAr)}:</span> {customValues[f.id]}</p>
                   ))}
                 </div>
                 <div className="space-y-3">
@@ -775,7 +777,7 @@ export default function CheckoutPage() {
                   )}
                   {quote?.gift && (
                     <div className="flex justify-between text-sm text-green-700">
-                      <span>🎁 {quote.gift.name}: {quote.gift.productName}{quote.gift.variantName && quote.gift.variantName !== "Default" ? ` (${quote.gift.variantName})` : ""}</span>
+                      <span><GiftIcon /> {quote.gift.name}: {quote.gift.productName}{quote.gift.variantName && quote.gift.variantName !== "Default" ? ` (${quote.gift.variantName})` : ""}</span>
                       <span>{lang === "ar" ? "مجاناً" : "FREE"}</span>
                     </div>
                   )}
@@ -787,7 +789,7 @@ export default function CheckoutPage() {
                   )}
                   <div className="pt-3 border-t border-[#EDE6D4] flex justify-between font-medium">
                     <span><Txt k="checkout.confirm.total" /></span>
-                    <span className="text-[#A8975E]">{formatPrice(finalTotal)}</span>
+                    <span className="text-[var(--gold-ink)]">{formatPrice(finalTotal)}</span>
                   </div>
                   {usingDeposit && (
                     <>
@@ -805,14 +807,14 @@ export default function CheckoutPage() {
                 <div className="flex gap-3">
                   <button
                     onClick={() => setStep("payment")}
-                    className="px-6 py-3 border border-[#CFC4A6] bg-white/50 text-xs tracking-widest uppercase text-[#5A5040] hover:border-[#A8975E] transition-colors"
+                    className="px-6 py-3 border border-[#CFC4A6] bg-white/50 text-sm text-[#5A5040] hover:border-[#A8975E] transition-colors"
                   >
                     <Txt k="checkout.confirm.back" />
                   </button>
                   <button
                     onClick={submitOrder}
                     disabled={loading}
-                    className="flex-1 bg-[#A8975E] text-[#F5EFE2] py-3 text-xs tracking-widest uppercase hover:bg-[#8A7A4A] transition-colors disabled:opacity-60"
+                    className="btn flex-1"
                   >
                     {loading ? <Txt k="checkout.confirm.placingOrder" /> : <Txt k="checkout.confirm.placeOrder" />}
                   </button>
@@ -825,10 +827,11 @@ export default function CheckoutPage() {
           <div className="bg-[#EDE6D4] p-6 h-fit">
             <h3 className="font-serif text-lg text-[#1C1711] mb-4"><Txt k="checkout.summary.title" /></h3>
             {freeMin > 0 && (
-              <p className={`text-xs mb-4 ${freeShippingApplied ? "text-green-700" : "text-[#8A7E6E]"}`}>
-                {freeShippingApplied
+              <p className={`flex items-center gap-3 text-[0.95rem] mb-4 ${freeShippingApplied ? "text-green-800" : "text-[var(--dark-muted)]"}`}>
+                <span className="relative w-9 h-9 shrink-0"><Rays count={12} lit={freeShippingApplied ? 12 : Math.max(0, Math.floor((afterDiscount / freeMin) * 12))} full place="center" grow="none" inner={0.5} reach={0.5} /></span>
+                <span>{freeShippingApplied
                   ? <Txt k="checkout.summary.freeUnlocked" />
-                  : <Txt k="checkout.summary.addMoreForFree" vars={{ amount: formatPrice(freeMin - afterDiscount) }} />}
+                  : <Txt k="checkout.summary.addMoreForFree" vars={{ amount: formatPrice(freeMin - afterDiscount) }} />}</span>
               </p>
             )}
             <div className="space-y-3 text-sm">
@@ -839,7 +842,7 @@ export default function CheckoutPage() {
                 </div>
               ))}
               {quote && quote.saleSavings > 0 && (
-                <div className="flex justify-between text-xs text-[#8A7E6E]">
+                <div className="flex justify-between text-[0.88rem] text-[var(--muted-ink)]">
                   <span><Txt k="checkout.summary.saleSavings" /></span>
                   <span>{formatPrice(quote.saleSavings)}</span>
                 </div>
@@ -858,7 +861,7 @@ export default function CheckoutPage() {
               )}
               {quote?.gift && (
                 <div className="flex justify-between text-green-700">
-                  <span className="truncate mr-2">🎁 {quote.gift.productName}</span>
+                  <span className="truncate mr-2"><GiftIcon /> {quote.gift.productName}</span>
                   <span className="shrink-0">{lang === "ar" ? "مجاناً" : "FREE"}</span>
                 </div>
               )}
@@ -880,10 +883,10 @@ export default function CheckoutPage() {
               </div>
               <div className="pt-3 border-t border-[#E0D8C4] flex justify-between font-medium">
                 <span><Txt k="checkout.summary.total" /></span>
-                <span className="text-[#A8975E]">{formatPrice(finalTotal)}</span>
+                <span className="text-[var(--gold-ink)]">{formatPrice(finalTotal)}</span>
               </div>
               {usingDeposit && step !== "details" && (
-                <div className="text-xs space-y-1 pt-1">
+                <div className="text-[0.88rem] space-y-1 pt-1">
                   <div className="flex justify-between"><span className="text-[#5A5040]"><Txt k="checkout.summary.payNow" /></span><span>{formatPrice(payNow)}</span></div>
                   <div className="flex justify-between"><span className="text-[#5A5040]"><Txt k="checkout.summary.onDelivery" /></span><span>{formatPrice(dueOnDelivery)}</span></div>
                 </div>

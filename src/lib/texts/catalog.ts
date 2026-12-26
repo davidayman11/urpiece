@@ -6,6 +6,9 @@ const B = "Bundles";
 
 export const catalogTexts: TextDef[] = [
   { key: "shop.meta.title", group: S, label: "Shop — Browser tab title", default: "Shop" },
+  { key: "shop.meta.description", group: S, label: "Shop — description in search results", default: "Necklaces, rings, earrings, bracelets and gift boxes by UrPiece. Pick your piece and order online in Egypt." },
+  { key: "shop.meta.categoryDescription", group: S, label: "Category — description in search results ({category} = its name)", default: "{category} by UrPiece: see every piece with its price and order online in Egypt." },
+  { key: "shop.filters.sortLabel", group: S, label: "Shop filters — sort list (screen reader label)", default: "Sort by" },
   { key: "shop.banner.allCollections", group: S, label: "Shop — Banner small heading (no category)", default: "All Collections" },
   { key: "shop.banner.title", group: S, label: "Shop — Main heading", default: "Shop" },
   { key: "shop.count.one", group: S, label: "Shop — Piece count (1 item)", default: "{count} piece" },

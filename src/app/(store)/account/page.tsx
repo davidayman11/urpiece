@@ -31,12 +31,12 @@ export default async function AccountPage() {
       <div className="max-w-3xl mx-auto px-6">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[10px] tracking-[0.35em] uppercase text-[#A8975E] mb-2"><Txt k="account.page.eyebrow" /></p>
+            <p className="text-sm text-[var(--gold-ink)] mb-2"><Txt k="account.page.eyebrow" /></p>
             <h1 className="font-serif text-4xl font-light text-[#1C1711]"><Txt k="account.page.hello" vars={{ name: customer.name.split(" ")[0] }} /></h1>
           </div>
           <Link
             href="/orders"
-            className="text-[11px] tracking-[0.2em] uppercase text-[#5A5040] border-b border-[#5A5040]/30 pb-0.5 hover:text-[#A8975E] hover:border-[#A8975E] transition-colors"
+            className="text-sm text-[#5A5040] border-b border-[#5A5040]/30 pb-0.5 hover:text-[var(--gold-ink)] hover:border-[#A8975E] transition-colors"
           >
             <Txt k="account.page.myOrders" vars={{ count: orderCount }} />
           </Link>

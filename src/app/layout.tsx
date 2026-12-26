@@ -3,11 +3,12 @@ import "./globals.css";
 import { getT } from "@/lib/texts/server";
 import { getLang } from "@/lib/lang-server";
 import { dirOf } from "@/lib/lang";
+import { SITE_URL } from "@/lib/site-url";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
   const title = t("site.title");
-  return { title: { default: title, template: `%s | ${title}` }, description: t("site.description") };
+  return { metadataBase: new URL(SITE_URL), title: { default: title, template: `%s | ${title}` }, description: t("site.description") };
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -15,12 +16,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={lang} dir={dirOf(lang)} className="h-full">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Jost:wght@300;400;500;600&display=swap"
-          rel="stylesheet"
-        />
+        {/* photos come from Cloudinary; the two fonts used above the fold are ours (see globals.css) */}
+        <link rel="preconnect" href="https://res.cloudinary.com" />
+        {lang === "en" && (
+          <>
+            <link rel="preload" href="/fonts/cormorant-garamond-latin-wght-normal.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+            <link rel="preload" href="/fonts/jost-latin-wght-normal.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+          </>
+        )}
       </head>
       <body className="min-h-full flex flex-col antialiased">{children}</body>
     </html>

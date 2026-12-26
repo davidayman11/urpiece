@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useVariantSelection } from "@/components/store/VariantSelection";
 import { parseImgs } from "@/lib/product-images";
 
@@ -8,8 +8,9 @@ import { useCartStore } from "@/lib/store/cart";
 import { formatPrice, parseJson } from "@/lib/utils";
 import { salePrice, saleLabel, activeSaleValue } from "@/lib/pricing";
 import { L } from "@/lib/localize";
-import { Txt, useLang } from "@/components/store/TextsProvider";
+import { Txt, useLang, useT } from "@/components/store/TextsProvider";
 import Image from "next/image";
+import Swatches from "@/components/store/Swatches";
 import { priceChosenPackaging } from "@/lib/packaging-price";
 import type { Product, Variant } from "@prisma/client";
 
@@ -22,12 +23,21 @@ interface Props {
 
 export default function AddToCartButton({ product, packaging = [] }: Props) {
   const lang = useLang();
+  const t = useT();
+  // on a phone a small bar with the price and the button follows once the button itself has scrolled away
+  const mainBtn = useRef<HTMLButtonElement>(null);
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const el = mainBtn.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const addItem = useCartStore((s) => s.addItem);
   // The chosen variant is shared with the photo gallery (so the right photos show)
   const shared = useVariantSelection();
-  const [localVariantId, setLocalVariantId] = useState<string>(product.variants[0]?.id || "");
-  const selectedVariantId = shared?.variantId || localVariantId;
-  const setSelectedVariantId = (id: string) => { setLocalVariantId(id); shared?.setVariantId(id); };
+  const selectedVariantId = shared?.variantId || product.variants[0]?.id || "";
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
   // any number of packages can be chosen (none = no packaging)
@@ -41,7 +51,7 @@ export default function AddToCartButton({ product, packaging = [] }: Props) {
   if (product.variants.length === 0) {
     return (
       <div className="mt-8">
-        <p className="text-sm text-[#8A7E6E]"><Txt k="buy.noVariants" /></p>
+        <p className="text-sm text-[var(--muted-ink)]"><Txt k="buy.noVariants" /></p>
       </div>
     );
   }
@@ -86,37 +96,32 @@ export default function AddToCartButton({ product, packaging = [] }: Props) {
     setTimeout(() => setAdded(false), 2500);
   };
 
-  return (
-    <div className="mt-8 space-y-5">
-      {/* Price */}
-      <div className="text-2xl font-serif text-[#1C1711]">
-        {selectedVariant ? (
-          sale > 0 ? (
-            <span className="flex items-baseline gap-3">
-              <span>{formatPrice(salePrice(selectedVariant.price, sale, product.saleType))}</span>
-              <span className="text-base text-[#8A7E6E] line-through">{formatPrice(selectedVariant.price)}</span>
-              <span className="text-[10px] tracking-[0.2em] uppercase bg-[#B23A3A] text-[#F5EFE2] px-2 py-1">{saleLabel(sale, product.saleType)}</span>
-            </span>
-          ) : formatPrice(selectedVariant.price)
-        ) : "—"}
-      </div>
+  const label = !inStock ? <Txt k="buy.soldOut" /> : added ? <Txt k="buy.added" /> : <Txt k="buy.addToCart" />;
 
-      {/* Selected variant label */}
-      {product.variants.length > 1 && selectedVariant && (
-        <p className="text-xs tracking-widest uppercase text-[#5A5040]">
-          {L(lang, selectedVariant.name, selectedVariant.nameAr)}
-        </p>
-      )}
+  return (
+    <div className="mt-7 space-y-5">
+      {/* Price */}
+      <p className="flex items-center flex-wrap gap-x-3 font-serif text-[2.1rem] leading-none text-[var(--dark)] tabular-nums">
+        {selectedVariant ? (
+          <>
+            <span>{formatPrice(unitNow)}</span>
+            {sale > 0 && <s className="text-xl text-[var(--muted-ink)]">{formatPrice(selectedVariant.price)}</s>}
+            {sale > 0 && <span className="font-sans text-[0.95rem] font-medium text-[var(--oxblood)]" dir="ltr">{saleLabel(sale, product.saleType)}</span>}
+          </>
+        ) : "—"}
+      </p>
+
+      <Swatches variants={product.variants} fallback={images[0]} className="hidden md:flex pt-1" />
 
       {/* Stock status */}
       {!inStock && (
-        <p className="flex items-center gap-2 text-[11px] text-[#8A7E6E] tracking-wide">
+        <p className="flex items-center gap-2 text-[0.85rem] text-[var(--muted-ink)] ">
           <span className="w-2 h-2 rounded-full bg-[#8A7E6E] inline-block" />
           <Txt k="buy.variantOutOfStock" />
         </p>
       )}
-      {isLowStock && (
-        <p className="flex items-center gap-2 text-[11px] text-[#C4834A] tracking-wide">
+      {isLowStock && product.variants.length > 1 && (
+        <p className="flex items-center gap-2 text-[0.85rem] text-[var(--rose-ink)] ">
           <span className="w-2 h-2 rounded-full bg-[#C4834A] inline-block" />
           <Txt k="buy.lowStock" vars={{ count: inventory }} />
         </p>
@@ -124,115 +129,74 @@ export default function AddToCartButton({ product, packaging = [] }: Props) {
 
       {/* Packaging (optional, set per product in the admin). Choose any number of packages. */}
       {visiblePackaging.length > 0 && (
-        <div className="border border-[#E0D6BD] bg-[#FBF8F0] p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-3 mb-1">
-            <p className="flex items-center gap-2 text-xs tracking-[0.2em] uppercase text-[#1C1711]">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8975E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M3 8h18v4H3zM5 12v8h14v-8M12 8v12M12 8c-2.5 0-4-1-4-2.5S9 3 10.5 4 12 8 12 8zm0 0c2.5 0 4-1 4-2.5S15 3 13.5 4 12 8 12 8z" />
-              </svg>
-              <Txt k="product.packaging.title" />
-            </p>
+        <div className="pt-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="font-serif text-[1.5rem] leading-tight text-[var(--dark)]"><Txt k="product.packaging.title" /></p>
             {chosen.length > 0 && (
-              <span className="text-xs text-[#A8975E] whitespace-nowrap shrink-0">
-                {packTotal > 0 ? `+ ${formatPrice(packTotal)}` : <Txt k="product.packaging.free" />}
-              </span>
+              <span className="text-[0.95rem] text-[var(--rose-ink)] whitespace-nowrap shrink-0 tabular-nums">{packTotal > 0 ? <bdi dir="ltr">+ {formatPrice(packTotal)}</bdi> : <Txt k="product.packaging.free" />}</span>
             )}
           </div>
-          <p className="text-[11px] text-[#8A7E6E] mb-4"><Txt k="product.packaging.hint" /></p>
-          <div role="group" className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-stretch">
+          <p className="text-[0.95rem] text-[var(--muted-ink)] mb-4"><Txt k="product.packaging.hint" /></p>
+          <div role="group" className="grid grid-cols-3 md:grid-cols-4 gap-x-3 gap-y-5">
             {visiblePackaging.map((p) => {
               const on = packIds.includes(p.id);
               const pr = priceOf(p);
-              const free = pr.free;
               return (
-                <button
-                  type="button"
-                  key={p.id}
-                  aria-pressed={on}
-                  onClick={() => togglePack(p.id)}
-                  className={`group relative flex flex-col text-start overflow-hidden bg-white transition-all duration-200 ${
-                    on ? "ring-2 ring-[#A8975E] shadow-md" : "ring-1 ring-[#E0D6BD] hover:ring-[#A8975E]/60 hover:shadow-sm"
-                  }`}
-                >
-                  <span className="relative block aspect-square bg-[#F1EBDB] overflow-hidden">
-                    {p.image ? (
-                      <Image src={p.image} alt="" fill sizes="(min-width:640px) 160px, 45vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
-                    ) : (
-                      <span className="absolute inset-0 flex items-center justify-center text-[#A8975E] text-3xl" aria-hidden="true">🎁</span>
-                    )}
-                    <span className={`absolute top-2 end-2 w-6 h-6 flex items-center justify-center shadow transition-colors ${on ? "bg-[#A8975E]" : "bg-white/90 ring-1 ring-[#CFC4A6]"}`}>
-                      {on && (
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#F5EFE2" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-                      )}
-                    </span>
-                  </span>
-                  <span className="block flex-1 px-3 py-2.5">
-                    <span className="block text-[13px] leading-snug text-[#1C1711]">{L(lang, p.name, p.nameAr)}</span>
-                    <span className="mt-1 flex items-baseline gap-1.5 text-[11px] tracking-wide">
-                      {free ? (
-                        <>
-                          <span className="text-green-700"><Txt k="product.packaging.free" /></span>
-                          {p.price > 0 && <span className="text-[#8A7E6E] line-through">{formatPrice(p.price)}</span>}
-                        </>
-                      ) : pr.price > 0 ? (
-                        <span className="text-[#8A7A4A]">+ {formatPrice(pr.price)}</span>
-                      ) : (
-                        <span className="text-green-700"><Txt k="product.packaging.free" /></span>
-                      )}
-                    </span>
-                    {!free && p.freeAbove && p.price > 0 && !on && (
-                      <span className="mt-1 block text-[10px] leading-snug text-[#8A7E6E]">
-                        <Txt k="product.packaging.freeAbove" vars={{ amount: formatPrice(p.freeAbove) }} />
+                <button type="button" key={p.id} aria-pressed={on} onClick={() => togglePack(p.id)} className={`pick text-start flex flex-col ${on ? "is-on" : ""}`}>
+                  <span className="pick-photo !aspect-square">
+                    {p.image && <Image src={p.image} alt="" fill sizes="(min-width: 768px) 140px, 31vw" className="object-cover" />}
+                    {on && (
+                      <span className="absolute top-1.5 end-1.5 w-7 h-7 rounded-full grid place-items-center bg-[var(--rose-ink)] text-white">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
                       </span>
                     )}
                   </span>
+                  <span className="mt-2 text-[0.95rem] leading-tight text-[var(--dark)]">{L(lang, p.name, p.nameAr)}</span>
+                  <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[0.9rem] text-[var(--muted-ink)] tabular-nums">
+                    {pr.free || pr.price <= 0 ? (
+                      <>
+                        <span className="text-green-800"><Txt k="product.packaging.free" /></span>
+                        {pr.free && p.price > 0 && <s>{formatPrice(p.price)}</s>}
+                      </>
+                    ) : <span dir="ltr">+ {formatPrice(pr.price)}</span>}
+                  </span>
+                  {!pr.free && p.freeAbove && p.price > 0 && !on && (
+                    <span className="text-[0.85rem] leading-snug text-[var(--muted-ink)]"><Txt k="product.packaging.freeAbove" vars={{ amount: formatPrice(p.freeAbove) }} /></span>
+                  )}
                 </button>
               );
             })}
           </div>
           {chosen.length > 0 && selectedVariant && packTotal > 0 && (
-            <p className="mt-4 pt-3 border-t border-[#E0D6BD] flex items-center justify-between text-sm">
-              <span className="text-[#5A5040]"><Txt k="product.packaging.totalWith" /></span>
-              <span className="font-serif text-lg text-[#1C1711]">
-                {formatPrice((unitNow + packTotal) * qty)}
-              </span>
+            <p className="mt-5 flex items-baseline justify-between text-base">
+              <span className="text-[var(--dark-muted)]"><Txt k="product.packaging.totalWith" /></span>
+              <span className="font-serif text-2xl text-[var(--dark)] tabular-nums">{formatPrice((unitNow + packTotal) * qty)}</span>
             </p>
           )}
         </div>
       )}
 
-      {/* Quantity */}
-      <div className="flex items-center gap-4">
-        <div className="flex items-center border border-[#CFC4A6] bg-white">
-          <button
-            onClick={() => setQty((q) => Math.max(1, q - 1))}
-            className="w-10 h-10 flex items-center justify-center text-[#5A5040] hover:text-[#1C1711] transition-colors"
-          >
-            −
-          </button>
-          <span className="w-10 text-center text-sm">{qty}</span>
-          <button
-            onClick={() => setQty((q) => q + 1)}
-            className="w-10 h-10 flex items-center justify-center text-[#5A5040] hover:text-[#1C1711] transition-colors"
-          >
-            +
-          </button>
+      {/* Quantity + button */}
+      <div className="flex items-stretch gap-3 pt-5">
+        <div className="qty">
+          <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label={t("bundle.buy.less")}>−</button>
+          <span aria-live="polite">{qty}</span>
+          <button type="button" onClick={() => setQty((q) => q + 1)} aria-label={t("bundle.buy.more")}>+</button>
         </div>
-
-        <button
-          onClick={handleAdd}
-          disabled={!inStock}
-          className={`flex-1 py-3.5 text-xs tracking-widest uppercase transition-all ${
-            !inStock
-              ? "bg-[#EDE6D4] text-[#8A7E6E] cursor-not-allowed"
-              : added
-              ? "bg-[#8A7A4A] text-[#F5EFE2]"
-              : "bg-[#A8975E] text-[#F5EFE2] hover:bg-[#8A7A4A]"
-          }`}
-        >
-          {!inStock ? <Txt k="buy.soldOut" /> : added ? <Txt k="buy.added" /> : <Txt k="buy.addToCart" />}
+        <button ref={mainBtn} type="button" onClick={handleAdd} disabled={!inStock} className={`btn btn-rays flex-1 !px-4 ${added ? "is-added" : ""}`}>
+          {label}
         </button>
       </div>
+
+      {inStock && (
+        <div className={`buy-bar ${away ? "is-up" : ""}`} inert={!away}>
+          <span className="min-w-0">
+            <span className="block truncate font-serif text-[1.05rem] leading-tight">{L(lang, product.name, product.nameAr)}</span>
+            <span className="block text-[0.95rem] text-[var(--dark-muted)] tabular-nums">{formatPrice((unitNow + packTotal) * qty)}</span>
+          </span>
+          <button type="button" onClick={handleAdd} className="btn shrink-0 !ps-6 !pe-8">{label}</button>
+        </div>
+      )}
     </div>
   );
 }

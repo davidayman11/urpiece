@@ -2,9 +2,9 @@ import type { TextDef } from "./types";
 
 export const checkoutTexts: TextDef[] = [
   { key: "checkout.title", group: "Checkout", label: "Checkout — page heading", default: "Checkout" },
-  { key: "checkout.steps.details", group: "Checkout", label: "Checkout — step 1 label", default: "details" },
-  { key: "checkout.steps.payment", group: "Checkout", label: "Checkout — step 2 label", default: "payment" },
-  { key: "checkout.steps.confirm", group: "Checkout", label: "Checkout — step 3 label", default: "confirm" },
+  { key: "checkout.steps.details", group: "Checkout", label: "Checkout — step 1 label", default: "Details" },
+  { key: "checkout.steps.payment", group: "Checkout", label: "Checkout — step 2 label", default: "Payment" },
+  { key: "checkout.steps.confirm", group: "Checkout", label: "Checkout — step 3 label", default: "Confirm" },
   { key: "checkout.details.title", group: "Checkout", label: "Checkout — Shipping Details heading", default: "Shipping Details" },
   { key: "checkout.details.subtitle", group: "Checkout", label: "Checkout — Shipping Details subtitle", default: "Where should we deliver your order?" },
   { key: "checkout.details.deliverTo", group: "Checkout", label: "Checkout — saved addresses heading", default: "Deliver to" },

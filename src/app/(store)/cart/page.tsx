@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useCartStore } from "@/lib/store/cart";
 import { formatPrice } from "@/lib/utils";
+import Rays from "@/components/store/Rays";
 import Image from "next/image";
 import Link from "next/link";
 import { itemNames } from "@/lib/localize";
@@ -25,22 +26,19 @@ export default function CartPage() {
       .catch(() => {});
   }, []);
 
+  // the cart is kept in this browser, so it is only known once the page is running
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []); // eslint-disable-line react-hooks/set-state-in-effect
+  if (!ready) return <div className="min-h-[80svh]" />;
+
   if (items.length === 0) {
     return (
-      <div data-font-area="cart" className="pt-32 pb-24 min-h-[70vh] flex flex-col items-center justify-center text-center px-6">
-        <svg width="64" height="64" viewBox="0 0 64 64" fill="none" className="text-[#C4B07A] mb-6">
-          <path d="M8 8h12l8 32h28l8-24H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-          <circle cx="30" cy="56" r="4" fill="currentColor"/>
-          <circle cx="48" cy="56" r="4" fill="currentColor"/>
-        </svg>
-        <h1 className="font-serif text-3xl text-[#1C1711] mb-3"><Txt k="cart.empty.title" /></h1>
-        <p className="text-sm text-[#8A7E6E] mb-8"><Txt k="cart.empty.subtitle" /></p>
-        <Link
-          href="/shop"
-          className="bg-[#A8975E] text-[#F5EFE2] px-8 py-3 text-xs tracking-widest uppercase hover:bg-[#8A7A4A] transition-colors"
-        >
-          <Txt k="cart.empty.shopNow" />
-        </Link>
+      <div data-font-area="cart" className="min-h-[80svh] flex items-center">
+        <div className="page-head w-full !pt-[calc(60px+7rem)]">
+          <h1 className="font-serif page-title page-title-long"><span className="relative"><Txt k="cart.empty.title" /><Rays grow="load" lit={0} last={-30} inner={1.02} reach={0.8} /></span></h1>
+          <p className="mt-6 text-base md:text-lg text-[var(--dark-muted)] max-w-[40ch]"><Txt k="cart.empty.subtitle" /></p>
+          <Link href="/shop" className="btn btn-rays mt-9"><Txt k="cart.empty.shopNow" /></Link>
+        </div>
       </div>
     );
   }
@@ -74,139 +72,93 @@ export default function CartPage() {
   const nextHint = plain.find((r) => itemCount < r.minItems);
   const packTotal = packagingTotal();
 
+  // twelve rays round the total: each one is a twelfth of the way to free shipping
+  const free = freeMin > 0 && cartTotal >= freeMin;
+  const lit = freeMin > 0 ? Math.min(12, Math.floor((cartTotal / freeMin) * 12)) : Math.min(12, itemCount);
+
   return (
-    <div data-font-area="cart" className="pt-28 pb-24 min-h-screen">
-      <div className="max-w-5xl mx-auto px-6">
-        <div className="flex items-end justify-between gap-4 mb-10">
-          <h1 className="font-serif text-4xl font-light text-[#1C1711]"><Txt k="cart.title" /></h1>
-          <button
-            type="button"
-            onClick={() => { if (window.confirm(t("cart.clearConfirm"))) clearCart(); }}
-            className="text-xs tracking-wider text-[#8A7E6E] hover:text-red-600 underline underline-offset-4 transition-colors pb-1"
-          >
+    <div data-font-area="cart" className="min-h-screen pt-[60px] pb-20 md:pb-28">
+      <div className="max-w-7xl mx-auto px-[1.35rem] pt-10 md:pt-16">
+        <div className="flex items-end justify-between gap-4 mb-8 md:mb-12">
+          <h1 className="font-serif text-[3.2rem] md:text-[5.2rem] font-light leading-[0.95] tracking-[-0.02em] text-[var(--dark)]"><Txt k="cart.title" /></h1>
+          <button type="button" onClick={() => { if (window.confirm(t("cart.clearConfirm"))) clearCart(); }} className="min-h-11 text-[0.95rem] text-[var(--muted-ink)] hover:text-[var(--oxblood)] underline underline-offset-4 transition-colors">
             <Txt k="cart.clear" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
-          {/* Items */}
-          <div className="lg:col-span-2 space-y-6">
-            {items.map((item) => (
-              <div key={item.id} className="flex gap-4">
-                <div className="relative w-24 h-32 shrink-0 bg-[#EDE6D4] overflow-hidden">
-                  {item.image ? (
-                    <Image src={item.image} alt={itemNames(item, lang).product} fill className="object-cover" />
-                  ) : (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-[#C4B07A]">
-                        <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1"/>
-                      </svg>
+        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-12 lg:gap-20 items-start">
+          <ul className="space-y-7">
+            {items.map((item) => {
+              const n = itemNames(item, lang);
+              return (
+                <li key={item.id} className="flex gap-4 md:gap-6">
+                  <div className="relative w-[5.8rem] md:w-32 aspect-[4/5] shrink-0 bg-[var(--cream-dark)] overflow-hidden">
+                    {item.image && <Image src={item.image} alt={n.product} fill sizes="128px" className="object-cover" />}
+                  </div>
+                  <div className="flex-1 min-w-0 flex flex-col">
+                    <div className="flex justify-between gap-3">
+                      <h2 className="font-serif text-[1.3rem] md:text-[1.6rem] leading-[1.1] text-[var(--dark)]">{n.product}</h2>
+                      <p className="text-base text-[var(--dark)] tabular-nums shrink-0">{formatPrice((item.price + (item.packagingPrice || 0)) * item.quantity)}</p>
                     </div>
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-serif text-lg text-[#1C1711]">{itemNames(item, lang).product}</h3>
-                  {item.bundleId && (
-                    <p className="text-[9px] tracking-[0.2em] uppercase text-[#A8975E] mt-0.5"><Txt k="cart.item.bundle" /></p>
-                  )}
-                  {item.variantName && (
-                    <p className="text-xs text-[#8A7E6E] mt-0.5">{itemNames(item, lang).variant}</p>
-                  )}
-                  <p className="text-sm text-[#A8975E] mt-1">{formatPrice(item.price)}</p>
-                  {item.packagingName && (
-                    <p className="text-xs text-[#8A7E6E] mt-0.5">
-                      <Txt k="cart.summary.packaging" />: {lang === "ar" && item.packagingNameAr ? item.packagingNameAr : item.packagingName}
-                      {(item.packagingPrice || 0) > 0 && ` (+${formatPrice(item.packagingPrice || 0)})`}
+                    <p className="mt-1 text-[0.95rem] leading-snug text-[var(--muted-ink)]">
+                      {item.bundleId && <span className="text-[var(--rose-ink)]"><Txt k="cart.item.bundle" />{n.variant ? " · " : ""}</span>}
+                      {n.variant}
                     </p>
-                  )}
-
-                  <div className="mt-3 flex items-center gap-4">
-                    <div className="flex items-center border border-[#CFC4A6] bg-white">
-                      <button
-                        onClick={() => updateQty(item.id, item.quantity - 1)}
-                        className="w-8 h-8 text-sm text-[#5A5040] hover:text-[#1C1711]"
-                      >
-                        −
-                      </button>
-                      <span className="w-8 text-center text-sm">{item.quantity}</span>
-                      <button
-                        onClick={() => updateQty(item.id, item.quantity + 1)}
-                        className="w-8 h-8 text-sm text-[#5A5040] hover:text-[#1C1711]"
-                      >
-                        +
-                      </button>
+                    {item.quantity > 1 && <p className="text-[0.95rem] text-[var(--muted-ink)] tabular-nums">{formatPrice(item.price)}</p>}
+                    {item.packagingName && (
+                      <p className="text-[0.95rem] text-[var(--muted-ink)]">
+                        <Txt k="cart.summary.packaging" />: {lang === "ar" && item.packagingNameAr ? item.packagingNameAr : item.packagingName}
+                        {(item.packagingPrice || 0) > 0 && ` (+${formatPrice(item.packagingPrice || 0)})`}
+                      </p>
+                    )}
+                    <div className="mt-auto pt-3 flex items-center gap-3 md:gap-5">
+                      <div className="qty qty-sm">
+                        <button type="button" onClick={() => updateQty(item.id, item.quantity - 1)} aria-label={t("bundle.buy.less")}>−</button>
+                        <span>{item.quantity}</span>
+                        <button type="button" onClick={() => updateQty(item.id, item.quantity + 1)} aria-label={t("bundle.buy.more")}>+</button>
+                      </div>
+                      <button type="button" onClick={() => removeItem(item.id)} className="min-h-11 text-[0.95rem] text-[var(--muted-ink)] hover:text-[var(--oxblood)] transition-colors"><Txt k="cart.item.remove" /></button>
                     </div>
-                    <button
-                      onClick={() => removeItem(item.id)}
-                      className="text-xs text-[#8A7E6E] hover:text-red-600 transition-colors tracking-wider"
-                    >
-                      <Txt k="cart.item.remove" />
-                    </button>
                   </div>
-                </div>
-                <div className="text-sm font-medium text-[#1C1711] shrink-0">
-                  {formatPrice((item.price + (item.packagingPrice || 0)) * item.quantity)}
-                </div>
-              </div>
-            ))}
-          </div>
+                </li>
+              );
+            })}
+          </ul>
 
-          {/* Summary */}
-          <div>
-            <div className="bg-[#EDE6D4] p-6">
-              <h2 className="font-serif text-xl text-[#1C1711] mb-6"><Txt k="cart.summary.title" /></h2>
-              <div className="space-y-3 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-[#5A5040]"><Txt k="cart.summary.subtotal" /></span>
-                  <span>{formatPrice(cartTotal)}</span>
-                </div>
-                {packTotal > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-[#5A5040]"><Txt k="cart.summary.packaging" /></span>
-                    <span>{formatPrice(packTotal)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between">
-                  <span className="text-[#5A5040]"><Txt k="cart.summary.shipping" /></span>
-                  <span className="text-[#8A7E6E]">
-                    {freeMin > 0 && cartTotal >= freeMin ? <Txt k="cart.summary.free" /> : <Txt k="cart.summary.calculatedAtCheckout" />}
-                  </span>
-                </div>
-                {(unlocked || nextHint) && (
-                  <p className={`text-xs ${nextHint ? "text-[#8A7A4A]" : "text-green-700"}`}>
-                    {nextHint
-                      ? <Txt k="cart.summary.addMoreForDiscount" vars={{ n: nextHint.minItems - itemCount, discount: off(nextHint) }} />
-                      : <Txt k="cart.summary.discountUnlocked" vars={{ discount: off(unlocked!) }} />}
-                  </p>
-                )}
-                {doneGoals.map((r, i) => <p key={`d${i}`} className="text-xs text-green-700">{goalMsg(r, true)}</p>)}
-                {nextGoal && <p className="text-xs text-[#8A7A4A]">{goalMsg(nextGoal, false)}</p>}
-                {freeMin > 0 && (
-                  <p className={`text-xs ${cartTotal >= freeMin ? "text-green-700" : "text-[#8A7E6E]"}`}>
-                    {cartTotal >= freeMin
-                      ? <Txt k="cart.summary.freeUnlocked" />
-                      : <Txt k="cart.summary.addMoreForFree" vars={{ amount: formatPrice(freeMin - cartTotal) }} />}
-                  </p>
-                )}
+          <section className="lg:sticky lg:top-[calc(60px+var(--announce-h,0px)+1.5rem)]" aria-label={t("cart.summary.title")}>
+            <div className={`cart-sun ${free ? "is-full" : ""}`}>
+              <Rays count={12} lit={lit} full place="center" grow="load" inner={0.72} reach={0.3} />
+              <div>
+                <p className="eyebrow"><Txt k="cart.summary.total" /></p>
+                <p className="cart-total font-serif tabular-nums">{formatPrice(cartTotal + packTotal)}</p>
               </div>
-              <div className="mt-6 pt-4 border-t border-[#E0D8C4] flex justify-between font-medium">
-                <span><Txt k="cart.summary.total" /></span>
-                <span className="text-[#A8975E]">{formatPrice(cartTotal + packTotal)}</span>
-              </div>
-              <Link
-                href="/checkout"
-                className="mt-6 block w-full bg-[#A8975E] text-[#F5EFE2] py-3.5 text-center text-xs tracking-widest uppercase hover:bg-[#8A7A4A] transition-colors"
-              >
-                <Txt k="cart.summary.checkoutButton" />
-              </Link>
-              <Link
-                href="/shop"
-                className="mt-3 block w-full text-center text-xs tracking-wider text-[#8A7E6E] hover:text-[#5A5040] py-2"
-              >
-                <Txt k="cart.summary.continueShopping" />
-              </Link>
             </div>
-          </div>
+            {freeMin > 0 && (
+              <p className={`text-center text-[1.05rem] text-balance ${free ? "text-[var(--rose-ink)] font-medium" : "text-[var(--dark-muted)]"}`}>
+                {free ? <Txt k="cart.summary.freeUnlocked" /> : <Txt k="cart.summary.addMoreForFree" vars={{ amount: formatPrice(freeMin - cartTotal) }} />}
+              </p>
+            )}
+
+            <Link href="/checkout" className="btn btn-rays w-full mt-9"><Txt k="cart.summary.checkoutButton" /></Link>
+
+            <dl className="mt-7 space-y-2 text-base text-[var(--dark-muted)]">
+              <div className="flex justify-between"><dt><Txt k="cart.summary.subtotal" /></dt><dd className="tabular-nums text-[var(--dark)]">{formatPrice(cartTotal)}</dd></div>
+              {packTotal > 0 && <div className="flex justify-between"><dt><Txt k="cart.summary.packaging" /></dt><dd className="tabular-nums text-[var(--dark)]">{formatPrice(packTotal)}</dd></div>}
+              <div className="flex justify-between gap-4"><dt><Txt k="cart.summary.shipping" /></dt><dd className="text-end">{free ? <Txt k="cart.summary.free" /> : <Txt k="cart.summary.calculatedAtCheckout" />}</dd></div>
+            </dl>
+            <div className="mt-5 space-y-1.5 text-base">
+              {(unlocked || nextHint) && (
+                <p className={nextHint ? "text-[var(--gold-ink)]" : "text-green-800"}>
+                  {nextHint
+                    ? <Txt k="cart.summary.addMoreForDiscount" vars={{ n: nextHint.minItems - itemCount, discount: off(nextHint) }} />
+                    : <Txt k="cart.summary.discountUnlocked" vars={{ discount: off(unlocked!) }} />}
+                </p>
+              )}
+              {doneGoals.map((r, i) => <p key={`d${i}`} className="text-green-800">{goalMsg(r, true)}</p>)}
+              {nextGoal && <p className="text-[var(--gold-ink)]">{goalMsg(nextGoal, false)}</p>}
+            </div>
+            <Link href="/shop" className="ray-link mt-4"><Txt k="cart.summary.continueShopping" /></Link>
+          </section>
         </div>
       </div>
     </div>

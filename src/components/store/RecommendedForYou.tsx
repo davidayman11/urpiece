@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import ProductCard from "@/components/store/ProductCard";
-import ScrollRow from "@/components/store/sections/ScrollRow";
-import { Txt } from "@/components/store/TextsProvider";
+import SunRow from "@/components/store/sections/SunRow";
+import SunHead from "@/components/store/SunHead";
+import { useT } from "@/components/store/TextsProvider";
+import { toCard } from "@/lib/product-card";
 import { useCartStore } from "@/lib/store/cart";
 import { getViewed } from "@/lib/recently-viewed";
 import type { Product, Variant, Category } from "@prisma/client";
@@ -14,6 +16,7 @@ type P = Product & { variants: Variant[]; category: Category | null };
 interface Props { currentProductId?: string; eyebrow?: string; heading?: string; eyebrowColor?: string; headingColor?: string }
 
 export default function RecommendedForYou({ currentProductId, eyebrow, heading, eyebrowColor, headingColor }: Props) {
+  const t = useT();
   const items = useCartStore((s) => s.items);
   const [products, setProducts] = useState<P[]>([]);
 
@@ -34,16 +37,12 @@ export default function RecommendedForYou({ currentProductId, eyebrow, heading, 
 
   if (products.length === 0) return null;
   return (
-    <section className="py-16 border-t border-[#E0D8C4]">
-      <div className="max-w-7xl mx-auto px-6">
-        <p className="text-[10px] tracking-[0.4em] uppercase text-[#A8975E] mb-2 flex items-center gap-3" style={{ color: eyebrowColor || undefined }}><span className="w-6 h-px bg-current" />{eyebrow || <Txt k="reco.subtitle" />}</p>
-        <h2 className="font-serif text-2xl md:text-3xl text-[#1C1711] mb-8" style={{ color: headingColor || undefined }}>{heading || <Txt k="reco.title" />}</h2>
-        <ScrollRow>
-          {products.map((p) => (
-            <div key={p.id} className="shrink-0 w-[44%] sm:w-[30%] lg:w-[23%] snap-start"><ProductCard product={p} /></div>
-          ))}
-        </ScrollRow>
-      </div>
+    <section className="py-14 md:py-24">
+      <SunRow
+        head={<SunHead content={{ eyebrowColor: eyebrowColor || "", headingColor: headingColor || "" }} eyebrow={eyebrow || t("reco.subtitle")} heading={heading || t("reco.title")} />}
+      >
+        {products.map((p) => <div key={p.id} data-ray><ProductCard product={toCard(p)} /></div>)}
+      </SunRow>
     </section>
   );
 }

@@ -27,7 +27,7 @@ export default async function ReviewsSection({ content }: Props) {
       {(eyebrow || heading) && (
         <div className="max-w-7xl mx-auto px-6 mb-8 md:mb-10">
           {eyebrow && (
-            <p className="text-[10px] tracking-[0.35em] uppercase text-[#A8975E] mb-3" style={{ color: content.eyebrowColor || undefined }}>
+            <p className="text-sm text-[var(--gold-ink)] mb-3" style={{ color: content.eyebrowColor || undefined }}>
               {eyebrow}
             </p>
           )}

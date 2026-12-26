@@ -10,10 +10,10 @@ import type { ShippingConfig } from "@/lib/shipping";
 
 const input =
   "w-full border border-[#CFC4A6] bg-white px-4 py-2.5 text-sm text-[#1C1711] placeholder:text-[#A59C88] outline-none hover:border-[#B8AB85] focus:border-[#A8975E] focus:ring-2 focus:ring-[#A8975E]/20 transition-all disabled:bg-[#EFE8D6] disabled:text-[#7A705E] disabled:cursor-not-allowed";
-const lbl = "text-[11px] tracking-widest uppercase text-[#5A5040] mb-1 block";
+const lbl = "text-sm text-[#5A5040] mb-1 block";
 const card = "bg-[#FBF8F0] border border-[#EDE6D4] p-6";
 const btn =
-  "bg-[#A8975E] text-[#F5EFE2] px-6 py-2.5 text-[11px] tracking-widest uppercase hover:bg-[#8A7A4A] transition-colors disabled:opacity-60";
+  "bg-[#1C1711] text-[#F5EFE2] px-6 py-2.5 text-sm hover:bg-[#38290f] transition-colors disabled:opacity-60";
 
 interface AddrForm {
   label: string; fullName: string; phone: string; governorate: string; city: string;
@@ -116,26 +116,26 @@ export default function AccountClient({
       {/* Addresses */}
       <section className={card}>
         <div className="flex items-center justify-between mb-5">
-          <h2 className="text-[10px] tracking-[0.3em] uppercase text-[#A8975E]"><Txt k="account.addr.title" /></h2>
-          <button onClick={openNew} className="text-[11px] tracking-widest uppercase text-[#5A5040] hover:text-[#A8975E] transition-colors">
+          <h2 className="text-sm text-[var(--gold-ink)]"><Txt k="account.addr.title" /></h2>
+          <button onClick={openNew} className="text-sm text-[#5A5040] hover:text-[var(--gold-ink)] transition-colors">
             <Txt k="account.addr.add" />
           </button>
         </div>
         {addresses.length === 0 ? (
-          <p className="text-sm text-[#8A7E6E]"><Txt k="account.addr.empty" /></p>
+          <p className="text-sm text-[var(--muted-ink)]"><Txt k="account.addr.empty" /></p>
         ) : (
           <div className="grid sm:grid-cols-2 gap-4">
             {addresses.map((a) => (
               <div key={a.id} className={`border p-4 text-sm ${a.isDefault ? "border-[#A8975E]" : "border-[#D8CEB3]"}`}>
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <p className="text-[#1C1711] font-medium truncate">{a.label || a.fullName}</p>
-                  {a.isDefault && <span className="text-[9px] tracking-[0.2em] uppercase bg-[#A8975E] text-[#F5EFE2] px-2 py-0.5 shrink-0"><Txt k="account.addr.default" /></span>}
+                  {a.isDefault && <span className="text-sm bg-[#1C1711] text-[#F5EFE2] px-2 py-0.5 shrink-0"><Txt k="account.addr.default" /></span>}
                 </div>
                 <p className="text-[#5A5040]">{a.fullName}</p>
-                <p className="text-[#8A7E6E]">{line(a)}</p>
-                <p className="text-[#8A7E6E]">{a.phone}</p>
-                <div className="mt-3 flex gap-4 text-[11px] tracking-wider">
-                  <button onClick={() => openEdit(a)} className="text-[#A8975E] hover:underline"><Txt k="account.addr.edit" /></button>
+                <p className="text-[var(--muted-ink)]">{line(a)}</p>
+                <p className="text-[var(--muted-ink)]">{a.phone}</p>
+                <div className="mt-3 flex gap-4 text-[0.85rem] ">
+                  <button onClick={() => openEdit(a)} className="text-[var(--gold-ink)] hover:underline"><Txt k="account.addr.edit" /></button>
                   {!a.isDefault && <button onClick={() => makeDefault(a)} className="text-[#5A5040] hover:underline"><Txt k="account.addr.makeDefault" /></button>}
                   <button onClick={() => removeAddress(a)} className="text-red-600 hover:underline"><Txt k="account.addr.delete" /></button>
                 </div>
@@ -147,7 +147,7 @@ export default function AccountClient({
 
       {/* Profile */}
       <section className={card}>
-        <h2 className="text-[10px] tracking-[0.3em] uppercase text-[#A8975E] mb-5"><Txt k="account.profile.title" /></h2>
+        <h2 className="text-sm text-[var(--gold-ink)] mb-5"><Txt k="account.profile.title" /></h2>
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className={lbl}><Txt k="account.profile.name" /></label>
@@ -164,13 +164,13 @@ export default function AccountClient({
         </div>
         <div className="mt-4 flex items-center gap-4">
           <button onClick={saveProfile} disabled={busy} className={btn}><Txt k="account.profile.save" /></button>
-          {profileMsg && <span className="text-xs text-[#8A7E6E]">{profileMsg}</span>}
+          {profileMsg && <span className="text-[0.88rem] text-[var(--muted-ink)]">{profileMsg}</span>}
         </div>
       </section>
 
       {/* Password */}
       <section className={card}>
-        <h2 className="text-[10px] tracking-[0.3em] uppercase text-[#A8975E] mb-5"><Txt k="account.pw.title" /></h2>
+        <h2 className="text-sm text-[var(--gold-ink)] mb-5"><Txt k="account.pw.title" /></h2>
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className={lbl}><Txt k="account.pw.current" /></label>
@@ -185,11 +185,11 @@ export default function AccountClient({
         </div>
         <div className="mt-4 flex items-center gap-4">
           <button onClick={changePassword} disabled={busy || !pw.currentPassword || !pw.newPassword} className={btn}><Txt k="account.pw.update" /></button>
-          {pwMsg && <span className="text-xs text-[#8A7E6E]">{pwMsg}</span>}
+          {pwMsg && <span className="text-[0.88rem] text-[var(--muted-ink)]">{pwMsg}</span>}
         </div>
       </section>
 
-      <button onClick={signOut} className="text-[11px] tracking-[0.2em] uppercase text-[#8A7E6E] hover:text-red-600 transition-colors">
+      <button onClick={signOut} className="text-sm text-[var(--muted-ink)] hover:text-red-600 transition-colors">
         <Txt k="account.signOut" />
       </button>
 
@@ -199,7 +199,7 @@ export default function AccountClient({
           <div className="bg-[#F5EFE2] w-full max-w-lg my-8 p-6 md:p-8" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-6">
               <h3 className="font-serif text-2xl text-[#1C1711]">{editId ? <Txt k="account.modal.editTitle" /> : <Txt k="account.modal.newTitle" />}</h3>
-              <button onClick={() => setModal(false)} aria-label={t("account.modal.close")} className="text-[#8A7E6E] hover:text-[#1C1711] text-xl">×</button>
+              <button onClick={() => setModal(false)} aria-label={t("account.modal.close")} className="text-[var(--muted-ink)] hover:text-[#1C1711] text-xl">×</button>
             </div>
             <div className="grid sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
@@ -263,9 +263,9 @@ export default function AccountClient({
                 <Txt k="account.modal.isDefault" />
               </label>
             </div>
-            {addrError && <p role="alert" className="text-xs text-red-600 mt-4">{addrError}</p>}
+            {addrError && <p role="alert" className="text-[0.88rem] text-red-600 mt-4">{addrError}</p>}
             <div className="mt-6 flex gap-3 justify-end">
-              <button onClick={() => setModal(false)} className="px-6 py-2.5 border border-[#CFC4A6] bg-white/50 text-[11px] tracking-widest uppercase text-[#5A5040] hover:border-[#A8975E] transition-colors"><Txt k="account.modal.cancel" /></button>
+              <button onClick={() => setModal(false)} className="px-6 py-2.5 border border-[#CFC4A6] bg-white/50 text-sm text-[#5A5040] hover:border-[#A8975E] transition-colors"><Txt k="account.modal.cancel" /></button>
               <button onClick={saveAddress} disabled={busy} className={btn}>{busy ? <Txt k="account.modal.saving" /> : <Txt k="account.modal.save" />}</button>
             </div>
           </div>
