@@ -500,6 +500,27 @@ html[lang="ar"] .page-title { line-height: 1.3; font-weight: 400; font-size: cla
 .cart-sun.is-full .rays { color: var(--rose); }
 .cart-total { font-size: clamp(2.3rem, 10vw, 3rem); line-height: 1.05; color: var(--dark); white-space: nowrap; }
 
+/* countdown: the time left inside sixty rays, one for every second */
+.count-in { max-width: 80rem; margin-inline: auto; padding-inline: 1.35rem; display: grid; gap: 2.4rem; justify-items: center; align-items: center; text-align: center; }
+.count-words { display: flex; flex-direction: column; align-items: center; max-width: 100%; }
+.count-eyebrow { font-size: 1.05rem; margin-bottom: 0.7rem; color: var(--count-rays, var(--gold-light)); }
+.count-title { font-size: clamp(2.6rem, 6vw, 4.8rem); font-weight: 300; line-height: 1; letter-spacing: -0.015em; text-wrap: balance; overflow-wrap: anywhere; }
+[dir="rtl"] .count-title { line-height: 1.3; letter-spacing: 0; }
+.count-body { margin-top: 1.1rem; font-size: 1.08rem; line-height: 1.6; max-width: 44ch; white-space: pre-line; opacity: 0.85; }
+.count-btn { margin-top: 1.9rem; }
+.count-sun { container-type: inline-size; position: relative; width: min(29rem, 86vw); aspect-ratio: 1; display: grid; place-items: center; }
+.count-sun .rays { color: var(--count-rays, var(--gold-light)); }
+.count-sun .rays line { stroke-width: 1.7px; }
+.count-sun .rays .pale { opacity: 0.22; }
+.count-parts { display: flex; justify-content: center; }
+.count-part { width: 17.8cqi; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; }
+.count-part b { font-weight: 300; font-size: 12.4cqi; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
+.count-part span { font-size: clamp(0.76rem, 3.8cqi, 1rem); opacity: 0.8; }
+@media (min-width: 900px) {
+  .has-words .count-in { grid-template-columns: 1.15fr 1fr; gap: 3rem; text-align: start; }
+  .has-words .count-words { align-items: flex-start; justify-self: start; }
+}
+
 /* checkout: a ray for each step */
 .steps { display: flex; gap: clamp(1.6rem, 6vw, 3.4rem); margin-bottom: 3rem; font-size: 1.05rem; color: var(--muted-ink); }
 .steps li { display: flex; flex-direction: column; gap: 0.5rem; }

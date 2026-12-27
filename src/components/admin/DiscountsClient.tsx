@@ -14,7 +14,7 @@ interface Settings {
 }
 
 interface RuleForm {
-  name: string; nameAr: string; minAmount: string; minItems: string; type: "PERCENT" | "FIXED" | "GIFT" | "CHEAPEST" | "SHIP_PERCENT" | "SHIP_FIXED"; value: string; giftVariantId: string;
+  name: string; nameAr: string; minAmount: string; minItems: string; type: "PERCENT" | "FIXED" | "GIFT" | "CHEAPEST" | "STORE" | "SHIP_PERCENT" | "SHIP_FIXED"; value: string; giftVariantId: string;
   isActive: boolean; startsAt: string; endsAt: string;
 }
 
@@ -80,7 +80,7 @@ export default function DiscountsClient({
   const openEdit = (r: DiscountRule) => {
     setEditId(r.id);
     setForm({
-      name: r.name, nameAr: r.nameAr || "", minAmount: r.minAmount ? String(r.minAmount) : "", minItems: r.minItems ? String(r.minItems) : "", type: (["FIXED", "GIFT", "CHEAPEST", "SHIP_PERCENT", "SHIP_FIXED"].includes(r.type) ? r.type : "PERCENT") as RuleForm["type"],
+      name: r.name, nameAr: r.nameAr || "", minAmount: r.minAmount ? String(r.minAmount) : "", minItems: r.minItems ? String(r.minItems) : "", type: (["FIXED", "GIFT", "CHEAPEST", "STORE", "SHIP_PERCENT", "SHIP_FIXED"].includes(r.type) ? r.type : "PERCENT") as RuleForm["type"],
       value: r.type === "GIFT" || r.type === "CHEAPEST" ? "" : String(r.value), giftVariantId: r.giftVariantId || "", isActive: r.isActive, startsAt: toLocal(r.startsAt), endsAt: toLocal(r.endsAt),
     });
     setModal("edit");
@@ -213,9 +213,10 @@ export default function DiscountsClient({
       <div className={card}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-medium text-gray-700 text-sm">Order discounts (automatic)</h2>
+            <h2 className="font-medium text-gray-700 text-sm">Automatic discounts</h2>
             <p className="text-xs text-gray-400 mt-1">
-              No code needed. Example: &quot;Spend 800 EGP, get 10% off&quot;. If several qualify, the biggest one applies.
+              No code needed. Examples: 20% off the whole store, &quot;buy 2, get 1 free&quot;, or &quot;spend 800 EGP, get 10% off&quot;.
+              If several order discounts qualify, the biggest one applies.
             </p>
           </div>
           <button onClick={openCreate} className="text-xs bg-[#A8975E] text-white px-3 py-2 rounded hover:bg-[#8A7A4A] shrink-0">
@@ -237,13 +238,15 @@ export default function DiscountsClient({
               <p className="text-xs text-gray-500">
                 {r.type === "GIFT"
                   ? `🎁 Free gift: ${giftOptions.find((g) => g.id === r.giftVariantId)?.label || "(product no longer available)"}`
+                  : r.type === "STORE"
+                  ? `🏷️ ${r.value}% off every product in the store`
                   : r.type === "CHEAPEST"
                   ? "🎁 The cheapest item in the cart is free"
                   : r.type === "SHIP_PERCENT" || r.type === "SHIP_FIXED"
                   ? `🚚 ${r.type === "SHIP_FIXED" ? formatPrice(r.value) : `${r.value}%`} off shipping`
                   : `${r.type === "FIXED" ? formatPrice(r.value) : `${r.value}%`} off`}
                 {r.minItems > 0 ? ` · ${r.minItems}+ products` : ""}
-                {r.minAmount > 0 ? ` · orders over ${formatPrice(r.minAmount)}` : r.minItems > 0 ? "" : " · any order"}
+                {r.minAmount > 0 ? ` · orders over ${formatPrice(r.minAmount)}` : r.minItems > 0 || r.type === "STORE" ? "" : " · any order"}
                 {r.startsAt || r.endsAt ? ` · ${r.startsAt ? new Date(r.startsAt).toLocaleDateString() : "now"} → ${r.endsAt ? new Date(r.endsAt).toLocaleDateString() : "no end"}` : ""}
               </p>
             </div>
@@ -266,7 +269,7 @@ export default function DiscountsClient({
             <div className="p-5 space-y-4">
               <div>
                 <label className="text-xs text-gray-500 mb-1 block">Name (shown to customers)</label>
-                <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder={form.type === "CHEAPEST" ? "e.g. Buy 2, get 1 free" : "e.g. Spend 700, get a free gift"}
+                <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder={form.type === "STORE" ? "e.g. New Year sale" : form.type === "CHEAPEST" ? "e.g. Buy 2, get 1 free" : "e.g. Spend 700, get a free gift"}
                   className="w-full border border-gray-200 rounded px-3 py-2 text-sm" />
               </div>
               <div>
@@ -274,7 +277,7 @@ export default function DiscountsClient({
                 <input dir="rtl" value={form.nameAr} onChange={(e) => setForm((f) => ({ ...f, nameAr: e.target.value }))} placeholder="بالعربية (optional)"
                   className="w-full border border-gray-200 rounded px-3 py-2 text-sm" />
               </div>
-              <div className="grid grid-cols-2 gap-3 items-end">
+              {form.type !== "STORE" && <div className="grid grid-cols-2 gap-3 items-end">
                 <div>
                   <label className="text-xs text-gray-500 mb-1 block">{form.type === "CHEAPEST" ? "Products in the cart (free one included)" : "Number of products at least"}</label>
                   <input type="number" min="0" value={form.minItems} onChange={(e) => setForm((f) => ({ ...f, minItems: e.target.value }))} placeholder={form.type === "CHEAPEST" ? "3" : "0 = any number"}
@@ -285,8 +288,8 @@ export default function DiscountsClient({
                   <input type="number" min="0" value={form.minAmount} onChange={(e) => setForm((f) => ({ ...f, minAmount: e.target.value }))} placeholder="0 = any order"
                     className="w-full border border-gray-200 rounded px-3 py-2 text-sm" />
                 </div>
-              </div>
-              {form.type === "CHEAPEST" ? (
+              </div>}
+              {form.type === "STORE" ? null : form.type === "CHEAPEST" ? (
                 <p className="text-xs text-gray-700 bg-[#A8975E]/10 rounded p-2.5 -mt-1">{cheapestText}</p>
               ) : (
                 <p className="text-[11px] text-gray-400 -mt-2">
@@ -297,8 +300,9 @@ export default function DiscountsClient({
                 <label className="text-xs text-gray-500 mb-1 block">What the customer gets</label>
                 <select value={form.type} onChange={(e) => setType(e.target.value as RuleForm["type"])}
                   className="w-full border border-gray-200 rounded px-3 py-2 text-sm mb-2">
-                  <option value="PERCENT">A discount in %</option>
-                  <option value="FIXED">A discount in EGP</option>
+                  <option value="STORE">🏷️ A sale on every product in the store, in %</option>
+                  <option value="PERCENT">A discount on the order in %</option>
+                  <option value="FIXED">A discount on the order in EGP</option>
                   <option value="SHIP_PERCENT">🚚 A discount on shipping in %</option>
                   <option value="SHIP_FIXED">🚚 A discount on shipping in EGP</option>
                   <option value="CHEAPEST">🎁 The cheapest item in their cart is free (buy 2, get 1 free)</option>
@@ -327,6 +331,13 @@ export default function DiscountsClient({
                   <input type="number" min="0" value={form.value} onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))}
                     placeholder={form.type === "FIXED" || form.type === "SHIP_FIXED" ? "Amount off (EGP)" : "Percent off"}
                     className="w-full border border-gray-200 rounded px-3 py-2 text-sm" />
+                )}
+                {form.type === "STORE" && (
+                  <p className="text-[11px] text-gray-400 mt-1">
+                    Every product shows its old price crossed out and the new price, on every page. A product that already has a bigger
+                    sale of its own keeps it (the two are not added together). Bundles keep their own price. Set an end date below and
+                    the prices go back by themselves.
+                  </p>
                 )}
               </div>
               <div className="grid grid-cols-2 gap-3">

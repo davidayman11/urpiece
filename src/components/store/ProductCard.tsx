@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, ViewTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
-import { salePrice, saleLabel } from "@/lib/pricing";
+import { bestSale, saleLabel } from "@/lib/pricing";
 import { L } from "@/lib/localize";
 import { closeUp } from "@/lib/close-up";
 import { getColor } from "@/lib/metal-color";
@@ -25,7 +25,7 @@ interface Props {
 export default function ProductCard({ product, sizes = "(min-width: 1280px) 300px, (min-width: 768px) 27vw, 50vw", first = false, as: H = "h3" }: Props) {
   const lang = useLang();
   const t = useT();
-  const { images, sale } = product;
+  const { images } = product;
   const [firstImage, secondImage] = images;
   const prices = product.variants.map((v) => v.price);
   const minPrice = prices.length ? Math.min(...prices) : 0;
@@ -33,8 +33,10 @@ export default function ProductCard({ product, sizes = "(min-width: 1280px) 300p
   const available = product.variants.filter((v) => v.inventory > 0);
   const inStock = available.length > 0;
   const name = L(lang, product.name, product.nameAr);
-  const lo = salePrice(minPrice, sale, product.saleType);
-  const hi = salePrice(maxPrice, sale, product.saleType);
+  const cheapest = bestSale(minPrice, product);
+  const sale = cheapest.value;
+  const lo = cheapest.price;
+  const hi = bestSale(maxPrice, product).price;
 
   // quick add: one option adds straight away, several options show a small list to pick from
   const addItem = useCartStore((s) => s.addItem);
@@ -72,7 +74,7 @@ export default function ProductCard({ product, sizes = "(min-width: 1280px) 300p
       variantName: v.name,
       productNameAr: product.nameAr || undefined,
       variantNameAr: v.nameAr || undefined,
-      price: salePrice(v.price, sale, product.saleType),
+      price: bestSale(v.price, product).price,
       image: v.image || images[0] || "",
       quantity: 1,
     });
@@ -103,7 +105,7 @@ export default function ProductCard({ product, sizes = "(min-width: 1280px) 300p
       <Link href={`/product/${product.slug}`} className="block after:absolute after:inset-0" aria-label={inStock ? name : `${name}, ${t("card.outOfStock")}`} onClick={() => setLeaving(true)}>
         <ViewTransition name={leaving ? `product-${product.id}` : undefined} share="morph" default="none">{photo}</ViewTransition>
       </Link>
-      {sale > 0 && inStock && <span className="sticker" dir="ltr">{saleLabel(sale, product.saleType).replace(" EGP", "")}</span>}
+      {sale > 0 && inStock && <span className="sticker" dir="ltr">{saleLabel(sale, cheapest.type).replace(" EGP", "")}</span>}
 
       <H className="mt-2.5 font-serif text-[1.15rem] leading-[1.15] text-[var(--dark)] line-clamp-2">{name}</H>
       <div className="flex items-center justify-between gap-1 min-h-11">

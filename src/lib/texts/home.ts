@@ -1,6 +1,7 @@
 import type { TextDef } from "./types";
 
 const H = "Home page";
+const T = "Countdown timer";
 const A = "About page";
 const C = "Contact page";
 
@@ -9,6 +10,11 @@ export const homeTexts: TextDef[] = [
   { key: "home.hero.imageAlt", group: H, label: "Hero — background image alt text", default: "Hero" },
   { key: "home.categories.shopNow", group: H, label: "Category cards — Shop Now hover text", default: "Shop Now" },
   { key: "home.marquee.region", group: H, label: "Scrolling strip — screen reader label", default: "Highlights" },
+
+  { key: "countdown.days", group: T, label: "Countdown — the word under the days", default: "days" },
+  { key: "countdown.hours", group: T, label: "Countdown — the word under the hours", default: "hours" },
+  { key: "countdown.minutes", group: T, label: "Countdown — the word under the minutes", default: "minutes" },
+  { key: "countdown.seconds", group: T, label: "Countdown — the word under the seconds", default: "seconds" },
 
   { key: "reviews.prev", group: H, label: "Reviews photos — previous arrow (screen reader)", default: "Previous" },
   { key: "reviews.next", group: H, label: "Reviews photos — next arrow (screen reader)", default: "Next" },

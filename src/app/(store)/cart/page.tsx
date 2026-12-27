@@ -11,7 +11,7 @@ import { itemNames } from "@/lib/localize";
 import { Txt, useLang, useT } from "@/components/store/TextsProvider";
 
 export default function CartPage() {
-  const { items, removeItem, updateQty, clearCart, total, packagingTotal } = useCartStore();
+  const { items, removeItem, updateQty, setPrices, clearCart, total, packagingTotal } = useCartStore();
   const t = useT();
   const lang = useLang();
   const [freeMin, setFreeMin] = useState(0);
@@ -27,20 +27,23 @@ export default function CartPage() {
       .catch(() => {});
   }, []);
 
-  // "cheapest item free": the server says which piece is free (or that another offer is worth more)
-  const hasFreeItemOffer = hints.some((r) => r.type === "CHEAPEST");
+  // the server knows today's prices, and which piece is free with "cheapest item free" (or that another offer is worth more)
   const [freeItem, setFreeItem] = useState<Quote["freeItem"]>(null);
   useEffect(() => {
-    if (!hasFreeItemOffer || items.length === 0) return;
+    if (items.length === 0) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       fetch("/api/checkout/quote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: toQuoteItems(items) }) })
         .then((r) => (r.ok ? r.json() : null))
-        .then((q: Quote | null) => { if (!cancelled) setFreeItem(q?.freeItem ?? null); })
+        .then((q: Quote | null) => {
+          if (cancelled) return;
+          setFreeItem(q?.freeItem ?? null);
+          if (q) setPrices(Object.fromEntries(q.lines.filter((l) => !l.bundleName && !l.gift).map((l) => [l.variantId, l.shopPrice])));
+        })
         .catch(() => { if (!cancelled) setFreeItem(null); });
     }, 200);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [items, hasFreeItemOffer]);
+  }, [items, setPrices]);
 
   // the cart is kept in this browser, so it is only known once the page is running
   const [ready, setReady] = useState(false);

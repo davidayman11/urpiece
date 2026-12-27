@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const now = new Date();
   const rules = await prisma.discountRule.findMany({
-    where: { isActive: true, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gte: now } }] }] },
+    where: { isActive: true, type: { not: "STORE" }, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gte: now } }] }] },
     orderBy: [{ minItems: "asc" }, { minAmount: "asc" }],
     select: { minItems: true, minAmount: true, type: true, value: true, giftVariantId: true },
   });

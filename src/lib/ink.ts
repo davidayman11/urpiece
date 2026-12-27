@@ -14,3 +14,10 @@ export function inkOnCream(color?: string, contrast = 3): string | undefined {
   const cream = lum("#F5EFE2"), c = lum(color);
   return (Math.max(cream, c) + 0.05) / (Math.min(cream, c) + 0.05) >= contrast ? color : undefined;
 }
+
+/** Dark or cream words, whichever is read best on this background colour. */
+export function inkOn(bg: string): string {
+  if (!/^#[0-9a-f]{6}$/i.test(bg)) return "#1C1711";
+  const b = lum(bg);
+  return (lum("#F5EFE2") + 0.05) / (b + 0.05) >= (b + 0.05) / (lum("#1C1711") + 0.05) ? "#F5EFE2" : "#1C1711";
+}

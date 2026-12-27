@@ -6,12 +6,11 @@ import SunRow from "@/components/store/sections/SunRow";
 import SunHead from "@/components/store/SunHead";
 import { useT } from "@/components/store/TextsProvider";
 import { spaceClass } from "@/lib/section-space";
-import { toCard } from "@/lib/product-card";
+import { toCard, type CardProduct } from "@/lib/product-card";
 import { useCartStore } from "@/lib/store/cart";
 import { getViewed } from "@/lib/recently-viewed";
-import type { Product, Variant, Category } from "@prisma/client";
-
-type P = Product & { variants: Variant[]; category: Category | null };
+import type { Product, Variant } from "@prisma/client";
+import type { StoreSales } from "@/lib/pricing";
 
 /** "Recommended for you": products like the ones the visitor viewed or put in the cart. */
 interface Props { currentProductId?: string; eyebrow?: string; heading?: string; eyebrowColor?: string; headingColor?: string; spacing?: string }
@@ -19,7 +18,7 @@ interface Props { currentProductId?: string; eyebrow?: string; heading?: string;
 export default function RecommendedForYou({ currentProductId, eyebrow, heading, eyebrowColor, headingColor, spacing = "" }: Props) {
   const t = useT();
   const items = useCartStore((s) => s.items);
-  const [products, setProducts] = useState<P[]>([]);
+  const [products, setProducts] = useState<CardProduct[]>([]);
 
   const cartKey = [...new Set(items.map((i) => i.productId))].sort().join(",");
   useEffect(() => {
@@ -31,7 +30,7 @@ export default function RecommendedForYou({ currentProductId, eyebrow, heading, 
       signal: ctl.signal,
     })
       .then((r) => (r.ok ? r.json() : { products: [] }))
-      .then((d) => setProducts(Array.isArray(d.products) ? d.products : []))
+      .then((d: { products?: (Product & { variants: Variant[] })[]; sales?: StoreSales }) => setProducts((d.products ?? []).map((p) => toCard(p, d.sales ?? { own: true, percent: 0 }))))
       .catch(() => {});
     return () => ctl.abort();
   }, [cartKey, currentProductId]);
@@ -42,7 +41,7 @@ export default function RecommendedForYou({ currentProductId, eyebrow, heading, 
       <SunRow
         head={<SunHead content={{ eyebrowColor: eyebrowColor || "", headingColor: headingColor || "" }} eyebrow={eyebrow || t("reco.subtitle")} heading={heading || t("reco.title")} />}
       >
-        {products.map((p) => <div key={p.id} data-ray><ProductCard product={toCard(p)} /></div>)}
+        {products.map((p) => <div key={p.id} data-ray><ProductCard product={p} /></div>)}
       </SunRow>
     </section>
   );

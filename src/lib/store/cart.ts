@@ -38,6 +38,8 @@ interface CartStore {
   addItem: (item: Omit<CartItem, "id">) => void;
   removeItem: (id: string) => void;
   updateQty: (id: string, qty: number) => void;
+  /** today's prices by variant (a sale can start or end while a piece waits in the cart) */
+  setPrices: (prices: Record<string, number>) => void;
   clearCart: () => void;
   total: () => number;
   packagingTotal: () => number;
@@ -81,6 +83,12 @@ export const useCartStore = create<CartStore>()(
               ? state.items.filter((i) => i.id !== id)
               : state.items.map((i) => (i.id === id ? { ...i, quantity: qty } : i)),
         })),
+
+      setPrices: (prices) =>
+        set((state) => {
+          const stale = (i: CartItem) => !i.bundleId && prices[i.variantId] !== undefined && prices[i.variantId] !== i.price;
+          return state.items.some(stale) ? { items: state.items.map((i) => (stale(i) ? { ...i, price: prices[i.variantId] } : i)) } : state;
+        }),
 
       clearCart: () => set({ items: [] }),
 

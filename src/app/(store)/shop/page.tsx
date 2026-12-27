@@ -7,7 +7,8 @@ import { getT } from "@/lib/texts/server";
 import { L } from "@/lib/localize";
 import { getLang } from "@/lib/lang-server";
 import { toCard, type CardProduct } from "@/lib/product-card";
-import { salePrice } from "@/lib/pricing";
+import { bestSale } from "@/lib/pricing";
+import { getStoreSales } from "@/lib/store-sale";
 import { pageMeta } from "@/lib/seo";
 import { sharePhoto } from "@/lib/share-photo";
 import { Txt } from "@/components/store/TextsProvider";
@@ -33,7 +34,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 /** what the shopper pays for the cheapest option */
-const lowest = (p: CardProduct) => (p.variants.length ? Math.min(...p.variants.map((v) => salePrice(v.price, p.sale, p.saleType))) : Infinity);
+const lowest = (p: CardProduct) => (p.variants.length ? Math.min(...p.variants.map((v) => bestSale(v.price, p).price)) : Infinity);
 
 export default async function ShopPage({ searchParams }: Props) {
   const [{ category, q, sort }, lang] = await Promise.all([searchParams, getLang()]);
@@ -54,7 +55,8 @@ export default async function ShopPage({ searchParams }: Props) {
     include: { variants: { where: { isActive: true } } },
     orderBy: { createdAt: "desc" },
   });
-  const products = found.map(toCard);
+  const sales = await getStoreSales();
+  const products = found.map((p) => toCard(p, sales));
   if (sort === "price-asc") products.sort((a, b) => lowest(a) - lowest(b));
   if (sort === "price-desc") products.sort((a, b) => lowest(b) - lowest(a));
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getStoreSales } from "@/lib/store-sale";
 
 const LIMIT = 8;
 const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 30) : []);
@@ -46,5 +47,5 @@ export async function POST(req: NextRequest) {
     return { p, score: interest * 10 + (p.isFeatured ? 2 : 0) + seen + (candidates.length - i) / candidates.length };
   });
   scored.sort((a, b) => b.score - a.score);
-  return NextResponse.json({ products: scored.slice(0, LIMIT).map((x) => x.p) });
+  return NextResponse.json({ products: scored.slice(0, LIMIT).map((x) => x.p), sales: await getStoreSales() });
 }

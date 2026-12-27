@@ -12,6 +12,7 @@ import type { BundleView } from "@/lib/bundles";
 import MarqueeStrip from "@/components/store/sections/MarqueeStrip";
 import EditorialSection from "@/components/store/sections/EditorialSection";
 import ReviewsSection from "@/components/store/sections/ReviewsSection";
+import CountdownSection from "@/components/store/sections/CountdownSection";
 import CustomSection from "@/components/store/sections/CustomSection";
 import FontScope from "@/components/store/sections/FontScope";
 import SectionLists from "@/components/store/sections/SectionLists";
@@ -162,6 +163,7 @@ export default async function HomePage() {
         case "editorial": return <EditorialSection key={s.id} content={c} />;
         case "banner": return <BannerSection key={s.id} content={c} />;
         case "custom": return <CustomSection key={s.id} content={c} />;
+        case "countdown": return <CountdownSection key={s.id} content={c} />;
         case "reviews": return <ReviewsSection key={s.id} content={c} />;
         case "recommended": return <RecommendedSection key={s.id} content={c} />;
         default: return null;
@@ -191,6 +193,9 @@ export default async function HomePage() {
       {F(heroSection, <HeroSection content={heroContent} />)}
       <SectionLists section={heroSection} />
       {strips("hero")}
+      {sections.filter((s) => s.type === "countdown").map((s) => (
+        <Fragment key={s.id}>{F(s, <CountdownSection content={parseJson<Record<string, string>>(s.content, {})} />)}<SectionLists section={s} /></Fragment>
+      ))}
 
       {categoriesSection && categories.length > 0 && F(categoriesSection,
         <CategoryGrid

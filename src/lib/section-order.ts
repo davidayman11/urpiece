@@ -28,7 +28,7 @@ export async function clearOrder(page: string) {
 }
 
 /**
- * The order the home page has always used: hero, strips under the hero, categories, strips under categories,
+ * The order the home page has always used: hero, strips under the hero, countdowns, categories, strips under categories,
  * featured products, bundles, strips under featured, editorial, banner, custom sections, reviews, bottom strips.
  */
 export function defaultOrder<T extends Sec>(sections: T[]): T[] {
@@ -37,7 +37,7 @@ export function defaultOrder<T extends Sec>(sections: T[]): T[] {
   const strips = (pos: string) =>
     byType("marquee").filter((s) => (parseJson<Record<string, string>>(s.content, {}).position || "hero") === pos);
   const out = [
-    ...first("hero"), ...strips("hero"),
+    ...first("hero"), ...strips("hero"), ...byType("countdown"),
     ...first("categories"), ...strips("categories"),
     ...first("featured"), ...first("bundles"), ...strips("featured"),
     ...first("editorial"), ...first("banner"),

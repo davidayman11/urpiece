@@ -75,6 +75,10 @@ const SECTION_TYPES = [
     fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "bgColor", "spacing", "autoScroll", "scrollSeconds", "photos"],
   },
   {
+    type: "countdown", label: "Countdown timer (time left until a date or the end of a discount)", page: "*",
+    fields: ["countTo", "endsAt", "eyebrow", "heading", "body", "buttonText", "buttonUrl", "whenDone", "doneText", "bgColor", "textColor", "raysColor", "spacing"],
+  },
+  {
     type: "recommended", label: "Recommended for you (suggestions from what the customer viewed / has in the cart)", page: "*",
     fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "spacing"],
   },
@@ -145,13 +149,19 @@ const FIELD_LABELS: Record<string, string> = {
   productLimit: "How many products to show (default 8)",
   productIds: "Choose the products (in the order they appear)",
   photos: "Review photos (customer screenshots / photos)",
+  countTo: "What does it count down to?",
+  endsAt: "Ends on",
+  whenDone: "When the time is up",
+  doneText: "Text to show when the time is up",
+  raysColor: "Rays Color",
   taglineColor: "Tagline Color",
   eyebrowColor: "Eyebrow Text Color",
   headingColor: "Heading Color",
 };
 
-const COLOR_FIELDS = new Set(["taglineColor", "eyebrowColor", "headingColor", "bgColor", "textColor", "iconColor"]);
+const COLOR_FIELDS = new Set(["taglineColor", "eyebrowColor", "headingColor", "bgColor", "textColor", "iconColor", "raysColor"]);
 const SELECT_FIELDS: Record<string, { value: string; label: string }[]> = {
+  whenDone: [{ value: "hide", label: "Hide this section" }, { value: "message", label: "Show a text instead of the timer" }],
   height: [
     { value: "medium", label: "Medium — next section peeks in (recommended)" },
     { value: "tall", label: "Tall" },
@@ -191,11 +201,12 @@ const COLOR_DEFAULTS: Record<string, string> = {
   bgColor: "#1C1711",
   textColor: "#F5EFE2",
   iconColor: "#C4B07A",
+  raysColor: "#C4B07A",
 };
 const COLOR_DEFAULTS_BY_TYPE: Record<string, Record<string, string>> = { reviews: { bgColor: "#F5EFE2" } };
 
 const TEXTAREA_FIELDS = new Set(["messages", "body", "subheading", "brandDescription", "paymentNote", "shippingNote", "copyright", "quote"]);
-const AR_FIELDS = new Set(["tagline", "heading", "subheading", "eyebrow", "body", "quote", "buttonText", "secondaryText", "brandDescription", "paymentNote", "shippingNote", "copyright", "linkText", "messages"]);
+const AR_FIELDS = new Set(["tagline", "heading", "subheading", "eyebrow", "body", "quote", "buttonText", "secondaryText", "brandDescription", "paymentNote", "shippingNote", "copyright", "linkText", "messages", "doneText"]);
 const URL_FIELDS = new Set(["buttonUrl", "secondaryUrl", "barUrl"]);
 
 const PAGE_SLUG_LABELS: Record<string, string> = {
@@ -231,6 +242,32 @@ function parseContactLinksDraft(raw?: string): ContactLink[] {
   } catch { return []; }
 }
 void parseContactLinks;
+
+/** A discount a countdown can follow */
+export interface OfferOption { id: string; name: string; isActive: boolean; startsAt: string | null; endsAt: string | null }
+
+const pad = (n: number) => String(n).padStart(2, "0");
+/** saved as a moment in time, shown in the time of this computer */
+const toLocalInput = (iso?: string) => {
+  const d = new Date(iso || "");
+  return Number.isNaN(d.getTime()) ? "" : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+const niceDate = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+
+/** Why a countdown is not on the site right now ("" = it is), in words for the admin */
+function countdownNote(c: Record<string, string>, offers: OfferOption[]): string {
+  const after = c.whenDone === "message" && c.doneText?.trim() ? "Its text is shown instead." : "It is hidden on the site.";
+  if (c.countTo && c.countTo !== "date") {
+    const o = offers.find((x) => x.id === c.countTo);
+    if (!o) return "This discount was deleted, so the timer is hidden. Choose another one, or a date.";
+    if (!o.isActive) return `"${o.name}" is turned off, so the timer is hidden.`;
+    if (!o.endsAt) return `"${o.name}" has no end date, so the timer is hidden. Add one in Discounts.`;
+    if (o.startsAt && new Date(o.startsAt).getTime() > Date.now()) return `The timer appears when "${o.name}" starts: ${niceDate(o.startsAt)}.`;
+    return new Date(o.endsAt).getTime() <= Date.now() ? `"${o.name}" has ended. ${after}` : "";
+  }
+  if (!c.endsAt) return "Choose the day and time it ends.";
+  return new Date(c.endsAt).getTime() <= Date.now() ? `This time has passed. ${after}` : "";
+}
 
 interface PickItem { id: string; name: string; note?: string }
 
@@ -295,7 +332,7 @@ type Opt = { id: string; name: string; isActive: boolean; isFeatured?: boolean }
 
 
 /** Text fields that can have formatted words and a size (shown through RichText on the site) */
-const RICH_FIELDS = new Set(["tagline", "heading", "subheading", "eyebrow", "body", "quote", "paymentNote", "shippingNote", "buttonText", "secondaryText", "linkText", "brandDescription", "copyright", "messages"]);
+const RICH_FIELDS = new Set(["tagline", "heading", "subheading", "eyebrow", "body", "quote", "paymentNote", "shippingNote", "buttonText", "secondaryText", "linkText", "brandDescription", "copyright", "messages", "doneText"]);
 
 /** A text box with buttons to format the selected words (bold, italic, underline, strikethrough, 4 sizes) */
 function RichBox({
@@ -433,8 +470,8 @@ function ListBlock({
 }
 
 export default function PagesClient({
-  sections: initial, categories = [], products = [], bundleOpts = [], orderedPages = [], targets, menuDefault = [],
-}: { targets: LinkTargets; /** the phone menu until it is changed here */ menuDefault?: MenuLink[]; orderedPages?: string[]; sections: SiteSection[]; categories?: Opt[]; products?: Opt[]; bundleOpts?: { id: string; name: string; isActive: boolean }[] }) {
+  sections: initial, categories = [], products = [], bundleOpts = [], orderedPages = [], targets, menuDefault = [], offers = [],
+}: { /** discounts a countdown can follow */ offers?: OfferOption[]; targets: LinkTargets; /** the phone menu until it is changed here */ menuDefault?: MenuLink[]; orderedPages?: string[]; sections: SiteSection[]; categories?: Opt[]; products?: Opt[]; bundleOpts?: { id: string; name: string; isActive: boolean }[] }) {
   const router = useRouter();
   const sections = initial; // latest data from the server (updates after router.refresh())
   const [modal, setModal] = useState<"create" | "edit" | null>(null);
@@ -490,10 +527,11 @@ export default function PagesClient({
   const EXTRA_ONLY_PAGES = ["shop", "category", "bundles", "product", "cart"];
   const typesForPage = (slug: string) => [
     ...(EXTRA_ONLY_PAGES.includes(slug) ? [SECTION_TYPES.find((t) => t.type === "custom")!] : []),
-    ...SECTION_TYPES.filter((t) => t.page === slug && t.type !== "custom" && t.type !== "reviews" && t.type !== "recommended"),
+    ...SECTION_TYPES.filter((t) => t.page === slug && t.type !== "custom" && t.type !== "reviews" && t.type !== "recommended" && t.type !== "countdown"),
     ...(["home", "about", "contact", ...EXTRA_ONLY_PAGES].includes(slug) ? [SECTION_TYPES.find((t) => t.type === "reviews")!] : []),
     // a scrolling strip can go on every page (on the home page it is already in the list)
     ...(slug !== "home" && slug !== "site" ? [SECTION_TYPES.find((t) => t.type === "marquee")!] : []),
+    ...(slug !== "site" ? [SECTION_TYPES.find((t) => t.type === "countdown")!] : []),
     // "Recommended for you" can go on any page
     ...(slug !== "site" ? [SECTION_TYPES.find((t) => t.type === "recommended")!] : []),
     ...(EXTRA_ONLY_PAGES.includes(slug) ? [] : [SECTION_TYPES.find((t) => t.type === "custom")!]),
@@ -582,6 +620,7 @@ export default function PagesClient({
   };
 
   const save = async () => {
+    if (sectionType === "countdown" && (content.countTo || "date") === "date" && !content.endsAt) return alert("Choose the day and time the countdown ends");
     setSaving(true);
     const url = editId ? `/api/admin/sections/${editId}` : "/api/admin/sections";
     const method = editId ? "PUT" : "POST";
@@ -706,6 +745,12 @@ export default function PagesClient({
                 <p className="text-sm text-gray-700 mt-1 truncate font-medium">
                   {c._label || c.heading || c.tagline || c.eyebrow || `${s.type} section`}
                 </p>
+                {s.type === "countdown" && (() => {
+                  const note = countdownNote(c, offers);
+                  const o = offers.find((x) => x.id === c.countTo);
+                  const end = c.countTo && c.countTo !== "date" ? o?.endsAt : c.endsAt;
+                  return <p className={`text-xs mt-0.5 ${note ? "text-amber-700" : "text-gray-500"}`}>{note || (end ? `Ends ${niceDate(end)}${o ? `, with "${o.name}"` : ""}` : "")}</p>;
+                })()}
                 {c.subheading || c.body ? (
                   <p className="text-xs text-gray-400 truncate mt-0.5">{c.subheading || c.body}</p>
                 ) : null}
@@ -895,6 +940,8 @@ export default function PagesClient({
               {sectionType !== "custom" && currentTypeDef?.fields.map((field) => {
                 if (field === "scrollSeconds" && sectionType === "categories" && content.layoutMode !== "auto") return null;
                 if (field === "position" && sectionType === "marquee" && pageSlug !== "home") return null;
+                if (field === "endsAt" && (content.countTo || "date") !== "date") return null;
+                if (field === "doneText" && content.whenDone !== "message") return null;
                 if (field === "bundleIds" && (content.bundleMode || "all") !== "selected") return null;
                 if (field === "bundleLimit" && (content.bundleMode || "all") === "selected") return null;
                 if (field === "productIds" && (content.productMode || "featured") !== "selected") return null;
@@ -902,7 +949,36 @@ export default function PagesClient({
                 return (
                 <div key={field}>
                   <label className="text-xs text-gray-500 mb-1 block">{FIELD_LABELS[field] || field}</label>
-                  {field === "contactLinks" ? (
+                  {field === "countTo" ? (
+                    <div className="space-y-1.5">
+                      <select
+                        value={content.countTo || "date"}
+                        onChange={(e) => setContent((c) => ({ ...c, countTo: e.target.value }))}
+                        className="w-full border border-gray-200 rounded px-3 py-2 text-sm"
+                      >
+                        <option value="date">A day and time I choose</option>
+                        {content.countTo && content.countTo !== "date" && !offers.some((o) => o.id === content.countTo) && <option value={content.countTo}>(deleted discount)</option>}
+                        {offers.map((o) => (
+                          <option key={o.id} value={o.id}>{`The end of "${o.name}" (${!o.isActive ? "turned off" : o.endsAt ? niceDate(o.endsAt) : "no end date yet"})`}</option>
+                        ))}
+                      </select>
+                      {content.countTo && content.countTo !== "date" && (
+                        <p className={`text-xs ${countdownNote(content, offers) ? "text-amber-700" : "text-gray-500"}`}>
+                          {countdownNote(content, offers) || "The timer follows this discount: if you change its end date or turn it off, the timer changes with it."}
+                        </p>
+                      )}
+                    </div>
+                  ) : field === "endsAt" ? (
+                    <div className="space-y-1.5">
+                      <input
+                        type="datetime-local"
+                        value={toLocalInput(content.endsAt)}
+                        onChange={(e) => setContent((c) => ({ ...c, endsAt: e.target.value ? new Date(e.target.value).toISOString() : "" }))}
+                        className="w-full border border-gray-200 rounded px-3 py-2 text-sm"
+                      />
+                      {countdownNote(content, offers) && <p className="text-xs text-amber-700">{countdownNote(content, offers)}</p>}
+                    </div>
+                  ) : field === "contactLinks" ? (
                     <div className="space-y-3">
                       {contactLinks.map((l, i) => (
                         <div key={i} className="border border-gray-200 rounded p-3 space-y-2 bg-gray-50/50">

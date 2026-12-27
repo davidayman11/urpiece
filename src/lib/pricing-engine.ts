@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { productSalePrice } from "@/lib/pricing";
+import { bestSale, salesOf, storePercent } from "@/lib/pricing";
 import { loadShipping, findFee } from "@/lib/shipping";
 import { bundlePrice, allocateBundle } from "@/lib/bundles";
 import type { PromoCode } from "@prisma/client";
@@ -65,6 +65,8 @@ export interface QuoteLine {
   gift?: boolean;
   /** set on the one piece of the cart that is free ("cheapest item free"): what it would have cost. unitPrice is 0 */
   freeItemPrice?: number;
+  /** what the store shows for one piece right now (the cart page keeps its prices up to date with it) */
+  shopPrice: number;
 }
 
 export interface Quote {
@@ -128,6 +130,9 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   const salesEnabled = settings?.salesEnabled !== false;
   const promosEnabled = settings?.promosEnabled !== false;
   const freeMin = settings?.freeShippingMin || 0;
+  // the price on the product page: the product's own sale or the one on the whole store, whichever is better
+  const storeSales = { own: salesEnabled, percent: storePercent(rules, now) };
+  const shopPriceOf = (v: { price: number; product: Parameters<typeof salesOf>[0] }) => bestSale(v.price, salesOf(v.product, storeSales, now)).price;
 
   // ---- items
   if (!input.items.length) throw new QuoteError(tr("checkout.msg.cartEmpty"));
@@ -161,7 +166,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
       const v = byId.get(i.variantId || "");
       if (!v) throw new QuoteError(tr("checkout.msg.itemUnavailable"));
       // the price the customer sees on the product page (used for the "only on items that cost at least" rule)
-      const shownPrice = salesEnabled ? productSalePrice(v.price, v.product) : v.price;
+      const shownPrice = shopPriceOf(v);
       const chosen: Pack[] = [];
       for (const pid of idsOf(i)) {
         const po = packs.find((x) => x.id === pid);
@@ -252,7 +257,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
 
   const build = (o: Opts) => {
     const lines: QuoteLine[] = baseLines.map(({ v, quantity, fixedUnit, bundleName, packs: chosenPacks }) => {
-      const unitPrice = fixedUnit !== undefined ? fixedUnit : o.sale ? productSalePrice(v.price, v.product) : v.price;
+      const unitPrice = fixedUnit !== undefined ? fixedUnit : o.sale ? shopPriceOf(v) : v.price;
       // free-above rule (same function the product page uses)
       const priced = priceChosenPackaging(chosenPacks, unitPrice);
       const packaging = chosenPacks.map((pk) => {
@@ -267,6 +272,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
       quantity,
       listPrice: v.price,
       unitPrice,
+      shopPrice: fixedUnit ?? shopPriceOf(v),
       costPrice: v.costPrice,
       inventory: v.inventory,
       bundleName,
@@ -318,7 +324,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
         const v = gr.v;
         lines.push({
           variantId: v.id, productId: v.productId, productName: v.product.name, variantName: v.name,
-          quantity: 1, listPrice: v.price, unitPrice: 0, costPrice: v.costPrice, inventory: v.inventory,
+          quantity: 1, listPrice: v.price, unitPrice: 0, shopPrice: 0, costPrice: v.costPrice, inventory: v.inventory,
           packaging: [], packagingPrice: 0, gift: true,
         });
         gift = { name: L(input.lang ?? "en", gr.r.name, gr.r.nameAr), productName: v.product.name, variantName: v.name };
@@ -364,11 +370,11 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   let opts: Opts;
   let notChosenPromo = false;
   if (mode === "STACK") {
-    opts = { sale: salesEnabled, rule: true, promo: !!promo, freeShip: true };
+    opts = { sale: true, rule: true, promo: !!promo, freeShip: true };
   } else {
     // Customer gets only the single best discount
     const candidates: { key: string; o: Opts }[] = [
-      { key: "sale", o: { sale: salesEnabled, rule: false, promo: false, freeShip: false } },
+      { key: "sale", o: { sale: true, rule: false, promo: false, freeShip: false } },
       { key: "rule", o: { sale: false, rule: true, promo: false, freeShip: false } },
       { key: "promo", o: { sale: false, rule: false, promo: !!promo, freeShip: false } },
       { key: "ship", o: { sale: false, rule: false, promo: false, freeShip: true } },

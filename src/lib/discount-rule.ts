@@ -3,11 +3,13 @@ export function parseRule(b: Record<string, unknown>) {
   const isGift = b.type === "GIFT";
   // the cheapest piece in the customer's cart is free ("buy 2, get 1 free")
   const isCheapest = b.type === "CHEAPEST";
-  const type = isGift ? "GIFT" : ["FIXED", "SHIP_PERCENT", "SHIP_FIXED", "CHEAPEST"].includes(String(b.type)) ? String(b.type) : "PERCENT";
+  // a sale on every product: it changes the prices in the shop, so it has no number of products or order total
+  const isStore = b.type === "STORE";
+  const type = isGift ? "GIFT" : ["FIXED", "SHIP_PERCENT", "SHIP_FIXED", "CHEAPEST", "STORE"].includes(String(b.type)) ? String(b.type) : "PERCENT";
   const isShip = type === "SHIP_PERCENT" || type === "SHIP_FIXED";
   const value = isGift || isCheapest ? 0 : Number(b.value);
-  const minAmount = Math.max(0, Number(b.minAmount) || 0);
-  const minItems = Math.max(0, Math.floor(Number(b.minItems) || 0));
+  const minAmount = isStore ? 0 : Math.max(0, Number(b.minAmount) || 0);
+  const minItems = isStore ? 0 : Math.max(0, Math.floor(Number(b.minItems) || 0));
   const giftVariantId = isGift ? String(b.giftVariantId || "").trim() : "";
   if (!name) return { error: "Give the discount a name" };
   if (isGift) {
@@ -18,7 +20,7 @@ export function parseRule(b: Record<string, unknown>) {
   } else {
     if (!Number.isFinite(value) || value <= 0) return { error: "Enter a discount value" };
     if (isShip && minAmount <= 0 && minItems <= 0) return { error: "Set the order total (or number of products) needed for the shipping discount" };
-    if ((type === "PERCENT" || type === "SHIP_PERCENT") && value > 100) return { error: "Percent can't be more than 100" };
+    if ((type === "PERCENT" || type === "SHIP_PERCENT" || isStore) && value > 100) return { error: "Percent can't be more than 100" };
   }
   return {
     data: {

@@ -30,12 +30,14 @@ export default async function PagesAdminPage() {
     if (saved) orderedPages.push(slug);
     sections.push(...(slug === "home" ? applyOrder(rows, saved) : applyOrder(rows, saved, false)));
   }
-  const [categories, products, bundleOpts, targets] = await Promise.all([
+  const [categories, products, bundleOpts, targets, rules] = await Promise.all([
     prisma.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, isActive: true } }),
     prisma.product.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, isActive: true, isFeatured: true } }),
     prisma.bundle.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, isActive: true } }),
     getLinkTargets(),
+    prisma.discountRule.findMany({ orderBy: [{ isActive: "desc" }, { createdAt: "desc" }], select: { id: true, name: true, isActive: true, startsAt: true, endsAt: true } }),
   ]);
   const menuDefault = await defaultMenuLinks(targets);
-  return <AdminLayout><PagesClient targets={targets} menuDefault={menuDefault} orderedPages={orderedPages} sections={sections} categories={categories} products={products} bundleOpts={bundleOpts} /></AdminLayout>;
+  const offers = rules.map((r) => ({ ...r, startsAt: r.startsAt?.toISOString() ?? null, endsAt: r.endsAt?.toISOString() ?? null }));
+  return <AdminLayout><PagesClient offers={offers} targets={targets} menuDefault={menuDefault} orderedPages={orderedPages} sections={sections} categories={categories} products={products} bundleOpts={bundleOpts} /></AdminLayout>;
 }

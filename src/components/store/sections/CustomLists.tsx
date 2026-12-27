@@ -9,6 +9,7 @@ import SunRow from "@/components/store/sections/SunRow";
 import SunHead from "@/components/store/SunHead";
 import CategoryDoor from "@/components/store/CategoryDoor";
 import { toCard } from "@/lib/product-card";
+import { getStoreSales } from "@/lib/store-sale";
 import type { Product, Variant, Category } from "@prisma/client";
 
 const ids = (raw?: string): string[] => {
@@ -44,9 +45,10 @@ export default async function CustomLists({ content, fields, head }: { content: 
       : [];
     const products = inOrder(picked, found) as (Product & { variants: Variant[]; category: Category | null })[];
     if (products.length) {
+      const sales = await getStoreSales();
       blocks.push(
         <SunRow key="p" {...rowProps(content.listProductsLayout || "grid", products.length)} head={heading("listProductsTitle")}>
-          {products.map((p) => <div key={p.id} data-ray><ProductCard product={toCard(p)} /></div>)}
+          {products.map((p) => <div key={p.id} data-ray><ProductCard product={toCard(p, sales)} /></div>)}
         </SunRow>
       );
     }

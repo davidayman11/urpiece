@@ -6,7 +6,7 @@ import { parseImgs } from "@/lib/product-images";
 
 import { useCartStore } from "@/lib/store/cart";
 import { formatPrice, parseJson } from "@/lib/utils";
-import { salePrice, saleLabel, activeSaleValue } from "@/lib/pricing";
+import { bestSale, saleLabel, type Sales } from "@/lib/pricing";
 import { L } from "@/lib/localize";
 import { Txt, useLang, useT } from "@/components/store/TextsProvider";
 import Image from "next/image";
@@ -19,9 +19,11 @@ export interface PackagingChoice { id: string; name: string; nameAr: string | nu
 interface Props {
   product: Product & { variants: Variant[] };
   packaging?: PackagingChoice[];
+  /** the product's own sale and the one on the whole store */
+  sales: Sales;
 }
 
-export default function AddToCartButton({ product, packaging = [] }: Props) {
+export default function AddToCartButton({ product, packaging = [], sales }: Props) {
   const lang = useLang();
   const t = useT();
   // on a phone a small bar with the price and the button follows once the button itself has scrolled away
@@ -45,7 +47,6 @@ export default function AddToCartButton({ product, packaging = [] }: Props) {
   const togglePack = (id: string) => setPackIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
   const selectedVariant = product.variants.find((v) => v.id === selectedVariantId);
-  const sale = activeSaleValue(product);
   const images = parseJson<string[]>(product.images, []);
 
   if (product.variants.length === 0) {
@@ -61,7 +62,9 @@ export default function AddToCartButton({ product, packaging = [] }: Props) {
   const isLowStock = inStock && inventory <= 5;
 
   // price of one package for this item: free when the item costs at least the package's "free above" amount
-  const unitNow = selectedVariant ? salePrice(selectedVariant.price, sale, product.saleType) : 0;
+  const now = bestSale(selectedVariant?.price ?? 0, sales);
+  const unitNow = now.price;
+  const sale = now.value;
   // a package can have a minimum item price: cheaper items do not show it (and a hidden one is never kept in the choice)
   const visiblePackaging = packaging.filter((p) => !p.minItemPrice || unitNow >= p.minItemPrice);
   const chosen = visiblePackaging.filter((p) => packIds.includes(p.id));
@@ -80,7 +83,7 @@ export default function AddToCartButton({ product, packaging = [] }: Props) {
       variantName: selectedVariant.name,
       productNameAr: product.nameAr || undefined,
       variantNameAr: selectedVariant.nameAr || undefined,
-      price: salePrice(selectedVariant.price, sale, product.saleType),
+      price: unitNow,
       image: parseImgs(selectedVariant.images)[0] || images[0] || "",
       quantity: qty,
       ...(chosen.length
@@ -106,7 +109,7 @@ export default function AddToCartButton({ product, packaging = [] }: Props) {
           <>
             <span>{formatPrice(unitNow)}</span>
             {sale > 0 && <s className="text-xl text-[var(--muted-ink)]">{formatPrice(selectedVariant.price)}</s>}
-            {sale > 0 && <span className="font-sans text-[0.95rem] font-medium text-[var(--oxblood)]" dir="ltr">{saleLabel(sale, product.saleType)}</span>}
+            {sale > 0 && <span className="font-sans text-[0.95rem] font-medium text-[var(--oxblood)]" dir="ltr">{saleLabel(sale, now.type)}</span>}
           </>
         ) : "—"}
       </p>

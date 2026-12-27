@@ -6,7 +6,8 @@ import { formatPrice } from "@/lib/utils";
 import { cache } from "react";
 import Link from "next/link";
 import { toCard } from "@/lib/product-card";
-import { salePrice } from "@/lib/pricing";
+import { bestSale } from "@/lib/pricing";
+import { getStoreSales } from "@/lib/store-sale";
 import { pageMeta } from "@/lib/seo";
 import { SITE_URL, jsonLd } from "@/lib/site-url";
 
@@ -37,8 +38,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getProduct(slug);
   if (!product) return { title: t("notFound.title"), robots: { index: false } };
   const name = L(lang, product.name, product.nameAr);
-  const card = toCard(product);
-  const from = card.variants.length ? Math.min(...card.variants.map((v) => salePrice(v.price, card.sale, card.saleType))) : 0;
+  const card = toCard(product, await getStoreSales());
+  const from = card.variants.length ? Math.min(...card.variants.map((v) => bestSale(v.price, card).price)) : 0;
   const about = L(lang, product.description, product.descriptionAr);
   return pageMeta({
     title: name,
@@ -80,8 +81,8 @@ export default async function ProductPage({ params }: Props) {
   ].filter((x) => x.title || x.body);
 
   const name = L(lang, product.name, product.nameAr);
-  const card = toCard(product);
-  const shopPrices = card.variants.map((v) => salePrice(v.price, card.sale, card.saleType));
+  const card = toCard(product, await getStoreSales());
+  const shopPrices = card.variants.map((v) => bestSale(v.price, card).price);
   const url = `${SITE_URL}/product/${product.slug}`;
   const about = L(lang, product.description, product.descriptionAr);
   const crumbs = [
@@ -127,7 +128,7 @@ export default async function ProductPage({ params }: Props) {
               <span className="text-[var(--muted-ink)] tabular-nums">{viewCount.toLocaleString("en-US")} {viewCount === 1 ? <Txt k="product.viewSingular" /> : <Txt k="product.viewPlural" />}</span>
             </div>
 
-            <AddToCartButton product={product as Parameters<typeof AddToCartButton>[0]["product"]} packaging={packagingOptions.map((o) => ({ id: o.id, name: o.name, nameAr: o.nameAr, image: o.image, price: o.price, freeAbove: o.freeAbove, minItemPrice: o.minItemPrice }))} />
+            <AddToCartButton sales={{ sale: card.sale, saleType: card.saleType, storeSale: card.storeSale }} product={product as Parameters<typeof AddToCartButton>[0]["product"]} packaging={packagingOptions.map((o) => ({ id: o.id, name: o.name, nameAr: o.nameAr, image: o.image, price: o.price, freeAbove: o.freeAbove, minItemPrice: o.minItemPrice }))} />
 
             {about && <p className="mt-9 text-base text-[var(--dark-muted)] leading-relaxed whitespace-pre-line max-w-[56ch]">{about}</p>}
 

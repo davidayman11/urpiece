@@ -5,6 +5,7 @@ import { getLang } from "@/lib/lang-server";
 import { cx } from "@/lib/localize";
 import ProductCard from "@/components/store/ProductCard";
 import { toCard } from "@/lib/product-card";
+import { getStoreSales } from "@/lib/store-sale";
 import SunRow from "@/components/store/sections/SunRow";
 import { spaceClass } from "@/lib/section-space";
 import SunHead from "@/components/store/SunHead";
@@ -16,7 +17,7 @@ interface Props {
 }
 
 export default async function FeaturedProducts({ products, content = {} }: Props) {
-  const lang = await getLang();
+  const [lang, sales] = await Promise.all([getLang(), getStoreSales()]);
   const eyebrow = cx(content, "eyebrow", lang) || "Curated For You";
   const heading = cx(content, "heading", lang) || "Featured Pieces";
   const linkText = cx(content, "linkText", lang) || "View All";
@@ -28,7 +29,7 @@ export default async function FeaturedProducts({ products, content = {} }: Props
         head={<SunHead content={content} eyebrow={eyebrow} heading={heading} />}
         more={linkText ? <Link href="/shop" className="ray-link"><RichText text={linkText} style={fieldSizeStyle(content, "linkText")} /></Link> : undefined}
       >
-        {products.map((p) => <div key={p.id} data-ray><ProductCard product={toCard(p)} /></div>)}
+        {products.map((p) => <div key={p.id} data-ray><ProductCard product={toCard(p, sales)} /></div>)}
       </SunRow>
     </section>
   );

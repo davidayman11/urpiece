@@ -39,6 +39,25 @@ export function activeSaleValue(p: SaleInfo, now?: Date): number {
   return saleStatus(p, now) === "ACTIVE" ? p.salePercent : 0;
 }
 
-export function productSalePrice(price: number, p: SaleInfo, now?: Date): number {
-  return salePrice(price, activeSaleValue(p, now), p.saleType);
+/** What is switched on for the whole store: do the products' own sales count, and the % off everything (0 = none) */
+export interface StoreSales { own: boolean; percent: number }
+
+/** "A sale on every product" (discounts of type STORE): the biggest one that is on right now, in % */
+export function storePercent(rules: { type: string; isActive: boolean; value: number; startsAt: Date | null; endsAt: Date | null }[], now: Date = new Date()): number {
+  const on = rules.filter((r) => r.type === "STORE" && r.isActive && (!r.startsAt || r.startsAt <= now) && (!r.endsAt || r.endsAt >= now));
+  return Math.min(100, Math.max(0, ...on.map((r) => r.value)));
+}
+
+/** The sales that touch one product: its own (0 = none right now) and the one on the whole store */
+export interface Sales { sale: number; saleType: string; storeSale: number }
+
+export function salesOf(p: SaleInfo, store: StoreSales, now?: Date): Sales {
+  return { sale: store.own ? activeSaleValue(p, now) : 0, saleType: p.saleType, storeSale: store.percent };
+}
+
+/** What one piece costs: the better of the two sales counts (never both), with the sale that gave that price */
+export function bestSale(price: number, s: Sales): { price: number; value: number; type: string } {
+  const own = salePrice(price, s.sale, s.saleType);
+  const store = salePrice(price, s.storeSale);
+  return store < own ? { price: store, value: s.storeSale, type: "PERCENT" } : { price: own, value: s.sale, type: s.saleType };
 }
