@@ -12,6 +12,7 @@ export default async function RecommendedSection({ content, currentProductId }: 
       heading={cx(content, "heading", lang)}
       eyebrowColor={content.eyebrowColor}
       headingColor={content.headingColor}
+      spacing={content.spacing}
     />
   );
 }

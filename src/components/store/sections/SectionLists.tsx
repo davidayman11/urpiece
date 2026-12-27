@@ -1,4 +1,5 @@
 import { parseJson } from "@/lib/utils";
+import { spaceClass } from "@/lib/section-space";
 import CustomLists from "@/components/store/sections/CustomLists";
 
 /**
@@ -12,5 +13,5 @@ export default async function SectionLists({ section }: { section?: { type: stri
   try { const v = JSON.parse(content._lists || "[]"); keys = Array.isArray(v) ? v : []; } catch { keys = []; }
   if (keys.length === 0) return null;
   const lists = await CustomLists({ content, fields: keys });
-  return lists ? <section className="pb-14 md:pb-20 pt-4">{lists}</section> : null;
+  return lists ? <section className={`${spaceClass(content)} sec-join`}>{lists}</section> : null;
 }

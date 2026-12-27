@@ -23,11 +23,7 @@ export const chromeTexts: TextDef[] = [
   { key: "nav.searchClose", group: M, label: "Search box — close button (screen reader label)", default: "Close search" },
   { key: "nav.drawer.greetingAccount", group: M, label: "Drawer — signed-in link ({name} = first name)", default: "Hi, {name} · My account" },
   { key: "nav.drawer.createAccount", group: M, label: "Drawer — Create account link", default: "Create account" },
-  { key: "nav.drawer.collections", group: M, label: "Drawer — Collections heading", default: "Collections" },
-  { key: "nav.drawer.necklaces", group: M, label: "Drawer — Necklaces link", default: "Necklaces" },
-  { key: "nav.drawer.earrings", group: M, label: "Drawer — Earrings link", default: "Earrings" },
-  { key: "nav.drawer.rings", group: M, label: "Drawer — Rings link", default: "Rings" },
-  { key: "nav.drawer.bracelets", group: M, label: "Drawer — Bracelets link", default: "Bracelets" },
+  { key: "nav.drawer.collections", group: M, label: "Drawer — Collections heading (its links are in Pages > Site Settings)", default: "Collections" },
   { key: "announce.region", group: M, label: "Announcement bar — screen reader label", default: "Announcements" },
 
   { key: "footer.brand", group: F, label: "Footer — brand name", default: "UrPiece" },

@@ -5,6 +5,7 @@ import ProductCard from "@/components/store/ProductCard";
 import SunRow from "@/components/store/sections/SunRow";
 import SunHead from "@/components/store/SunHead";
 import { useT } from "@/components/store/TextsProvider";
+import { spaceClass } from "@/lib/section-space";
 import { toCard } from "@/lib/product-card";
 import { useCartStore } from "@/lib/store/cart";
 import { getViewed } from "@/lib/recently-viewed";
@@ -13,9 +14,9 @@ import type { Product, Variant, Category } from "@prisma/client";
 type P = Product & { variants: Variant[]; category: Category | null };
 
 /** "Recommended for you": products like the ones the visitor viewed or put in the cart. */
-interface Props { currentProductId?: string; eyebrow?: string; heading?: string; eyebrowColor?: string; headingColor?: string }
+interface Props { currentProductId?: string; eyebrow?: string; heading?: string; eyebrowColor?: string; headingColor?: string; spacing?: string }
 
-export default function RecommendedForYou({ currentProductId, eyebrow, heading, eyebrowColor, headingColor }: Props) {
+export default function RecommendedForYou({ currentProductId, eyebrow, heading, eyebrowColor, headingColor, spacing = "" }: Props) {
   const t = useT();
   const items = useCartStore((s) => s.items);
   const [products, setProducts] = useState<P[]>([]);
@@ -37,7 +38,7 @@ export default function RecommendedForYou({ currentProductId, eyebrow, heading, 
 
   if (products.length === 0) return null;
   return (
-    <section className="py-14 md:py-24">
+    <section className={spaceClass({ spacing })}>
       <SunRow
         head={<SunHead content={{ eyebrowColor: eyebrowColor || "", headingColor: headingColor || "" }} eyebrow={eyebrow || t("reco.subtitle")} heading={heading || t("reco.title")} />}
       >

@@ -1,5 +1,6 @@
 import { getLang } from "@/lib/lang-server";
 import { L, cx } from "@/lib/localize";
+import { spaceClass } from "@/lib/section-space";
 import ReviewsStrip, { type ReviewPhoto } from "./ReviewsStrip";
 
 interface Props {
@@ -21,7 +22,7 @@ export default async function ReviewsSection({ content }: Props) {
   return (
     <section
       data-font-area="reviews"
-      className="py-16 md:py-20"
+      className={spaceClass(content)}
       style={{ backgroundColor: content.bgColor || "#F5EFE2" }}
     >
       {(eyebrow || heading) && (

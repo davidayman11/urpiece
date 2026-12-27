@@ -256,6 +256,14 @@ input:focus, textarea:focus, select:focus {
   color: var(--rose-ink);
 }
 
+/* ---- space above and below a section (Admin > Pages > Spacing). Two sections that meet add up, so these stay small. */
+.sec { padding-block: 3.5rem; }
+.sec-compact { padding-block: 1.5rem; }
+.sec-spacious { padding-block: 6rem; }
+@media (min-width: 768px) { .sec-spacious { padding-block: 8rem; } }
+/* the lists that belong to the section right above them */
+.sec-join { padding-top: 0; }
+
 /* ---- section heading + cards under it */
 .sun-block { position: relative; container-type: inline-size; }
 .sun-rays line { stroke-width: 1.5px; }
@@ -283,9 +291,10 @@ input:focus, textarea:focus, select:focus {
 }
 .sun-title-long { font-size: clamp(2.3rem, 9.5cqi, 5rem); }
 html[lang="ar"] .sun-title { line-height: 1.35; font-weight: 400; font-size: clamp(2.3rem, 10cqi, 5rem); }
-.has-head .sun-items { margin-top: clamp(5.2rem, 15cqi, 9rem); }
+.has-head .sun-items { margin-top: clamp(5.2rem, 15cqi, 7.2rem); }
+.sec-compact .has-head .sun-items { margin-top: clamp(5.2rem, 15cqi, 6rem); }
 /* fewer than four cards have no rays between heading and photos, so they need less room */
-.has-head .sun-items:not(:has(> :nth-child(4))) { margin-top: clamp(1.6rem, 5cqi, 3.4rem); }
+.has-head .sun-items:not(:has(> :nth-child(4))) { margin-top: clamp(1.6rem, 5cqi, 2.6rem); }
 
 .sun-items { --gap: 0.85rem; --pad: max(1.35rem, calc((100cqi - 80rem) / 2 + 1.35rem)); padding-inline: var(--pad); }
 .sun-items.sun-row, .sun-items.sun-slits {
@@ -323,7 +332,7 @@ html[lang="ar"] .sun-title { line-height: 1.35; font-weight: 400; font-size: cla
 @keyframes ray-light { 0% { opacity: 0; transform: rotate(var(--ray, 80deg)) translateX(-50%); } 25% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--ray, 80deg)) translateX(50%); } }
 .is-out img { opacity: 0.5; }
 
-.sun-foot { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; max-width: 80rem; margin: 1.6rem auto 0; padding-inline: 1.35rem; min-height: 2.75rem; }
+.sun-foot { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; max-width: 80rem; margin: 0.9rem auto 0; padding-inline: 1.35rem; min-height: 2.75rem; }
 .sun-foot:not(:has(a)) { display: none; }
 @media (min-width: 768px) and (hover: hover) { .sun-foot:has(.sun-arrows) { display: flex; } }
 .sun-arrows { display: none; margin-inline-start: auto; gap: 0.35rem; }

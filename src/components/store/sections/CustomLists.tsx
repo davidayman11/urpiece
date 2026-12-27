@@ -81,5 +81,5 @@ export default async function CustomLists({ content, fields, head }: { content: 
   }
 
   if (blocks.length === 0) return null;
-  return <div className="space-y-14 md:space-y-20">{blocks}</div>;
+  return <div className="space-y-14">{blocks}</div>;
 }

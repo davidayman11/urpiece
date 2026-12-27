@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCartStore } from "@/lib/store/cart";
 import LanguageSwitch from "@/components/store/LanguageSwitch";
 import Rays from "@/components/store/Rays";
+import RichText from "@/components/RichText";
 import { useT, Txt } from "@/components/store/TextsProvider";
 
 const NAV_LINKS: [string, string][] = [
@@ -16,13 +17,6 @@ const NAV_LINKS: [string, string][] = [
   ["nav.menu.contact", "/contact"],
   ["nav.menu.orders", "/orders"],
 ];
-
-const COLLECTIONS = [
-  ["necklaces", "nav.drawer.necklaces"],
-  ["earrings", "nav.drawer.earrings"],
-  ["rings", "nav.drawer.rings"],
-  ["bracelets", "nav.drawer.bracelets"],
-] as const;
 
 const BAG = Array.from({ length: 12 }, (_, i) => {
   const a = ((i * 30 - 90) * Math.PI) / 180, to = i % 2 ? 20 : 21.4;
@@ -62,7 +56,7 @@ function Bag({ freeMin }: { freeMin: number }) {
   );
 }
 
-export default function Navbar({ tagline = "", customerName = "", hasBundles = false, freeMin = 0 }: { tagline?: string; customerName?: string; hasBundles?: boolean; freeMin?: number }) {
+export default function Navbar({ tagline = "", customerName = "", hasBundles = false, freeMin = 0, collections = [] }: { /** links under "Collections" in the phone menu, picked in Admin > Pages > Site Settings */ collections?: { href: string; label: string }[]; tagline?: string; customerName?: string; hasBundles?: boolean; freeMin?: number }) {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
@@ -184,13 +178,17 @@ export default function Navbar({ tagline = "", customerName = "", hasBundles = f
             ))}
           </nav>
           <div className="px-6 py-5 bg-[var(--cream-dark)] mt-auto">
-            <p className="eyebrow mb-2"><Txt k="nav.drawer.collections" /></p>
-            <div className="grid grid-cols-2 gap-x-6">
-              {COLLECTIONS.map(([slug, catKey]) => (
-                <Link key={slug} href={`/shop?category=${slug}`} onClick={closeMenu} className="min-h-11 flex items-center text-[1.05rem]"><Txt k={catKey} /></Link>
-              ))}
-            </div>
-            <div className="mt-4 flex flex-wrap items-center gap-x-6 text-[1.05rem]">
+            {collections.length > 0 && (
+              <>
+                <p className="eyebrow mb-2"><Txt k="nav.drawer.collections" /></p>
+                <div className="grid grid-cols-2 gap-x-6 mb-4">
+                  {collections.map((c, i) => (
+                    <Link key={i} href={c.href} onClick={closeMenu} className="min-h-11 py-1 flex items-center text-[1.05rem] leading-tight"><span className="min-w-0 break-words"><RichText text={c.label} /></span></Link>
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="flex flex-wrap items-center gap-x-6 text-[1.05rem]">
               {customerName ? (
                 <Link href="/account" onClick={closeMenu} className="min-h-11 flex items-center"><Txt k="nav.drawer.greetingAccount" vars={{ name: customerName.split(" ")[0] }} /></Link>
               ) : (

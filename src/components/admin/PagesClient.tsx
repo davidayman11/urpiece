@@ -3,6 +3,7 @@
 import RichToolbar from "@/components/admin/RichToolbar";
 import DestinationSelect from "@/components/admin/DestinationSelect";
 import type { LinkTargets } from "@/lib/link-targets";
+import { parseMenuLinks, type MenuLink } from "@/lib/menu-links";
 import { toggleMarker, type RichKind } from "@/lib/rich";
 import { FONT_CATALOG, FONT_CATEGORY_LABELS, TEXT_SIZES, type FontCategory } from "@/lib/fonts";
 import { LINK_TYPES, parseContactLinks, type ContactLink } from "@/lib/contact-links";
@@ -31,23 +32,23 @@ const SECTION_TYPES = [
   },
   {
     type: "banner", label: "Banner", page: "home",
-    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "body", "buttonText", "buttonUrl", "image"],
+    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "body", "buttonText", "buttonUrl", "image", "spacing"],
   },
   {
     type: "editorial", label: "Editorial / Split", page: "home",
-    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "body", "buttonText", "buttonUrl", "image"],
+    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "body", "buttonText", "buttonUrl", "image", "spacing"],
   },
   {
     type: "categories", label: "Shop by Category Section", page: "home",
-    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "linkText", "layoutMode", "scrollSeconds", "categoryIds"],
+    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "linkText", "spacing", "layoutMode", "scrollSeconds", "categoryIds"],
   },
   {
     type: "featured", label: "Featured Products Section", page: "home",
-    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "linkText", "productMode", "productLimit", "productIds"],
+    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "linkText", "spacing", "productMode", "productLimit", "productIds"],
   },
   {
     type: "bundles", label: "Bundles Section", page: "home",
-    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "linkText", "bundleMode", "bundleLimit", "bundleIds"],
+    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "linkText", "spacing", "bundleMode", "bundleLimit", "bundleIds"],
   },
   {
     type: "marquee", label: "Scrolling Strip (icon + moving text)", page: "home",
@@ -66,16 +67,16 @@ const SECTION_TYPES = [
     fields: ["messages", "bgColor", "textColor", "speed", "barUrl"],
   },
   {
-    type: "settings", label: "Site Settings (Footer / Nav)", page: "site",
-    fields: ["tagline", "brandDescription", "contactEmail", "paymentNote", "shippingNote", "copyright"],
+    type: "settings", label: "Site Settings (Footer / Phone menu)", page: "site",
+    fields: ["menuLinks", "tagline", "brandDescription", "contactEmail", "paymentNote", "shippingNote", "copyright"],
   },
   {
     type: "reviews", label: "Reviews photos (scrollable)", page: "*",
-    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "bgColor", "autoScroll", "scrollSeconds", "photos"],
+    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "bgColor", "spacing", "autoScroll", "scrollSeconds", "photos"],
   },
   {
     type: "recommended", label: "Recommended for you (suggestions from what the customer viewed / has in the cart)", page: "*",
-    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor"],
+    fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "spacing"],
   },
   {
     type: "custom", label: "Custom Section (fully customizable)", page: "*",
@@ -133,6 +134,8 @@ const FIELD_LABELS: Record<string, string> = {
   barUrl: "Link when clicked (optional)",
   height: "Banner height",
   categoryIds: "Which categories to show",
+  menuLinks: "Phone menu: links under Collections",
+  spacing: "Spacing (space above and below)",
   contactLinks: "Contact links (Instagram, WhatsApp, phone, email, any social)",
   layoutMode: "How the categories are laid out",
   bundleMode: "Which bundles to show",
@@ -170,6 +173,7 @@ const SELECT_FIELDS: Record<string, { value: string; label: string }[]> = {
     { value: "diamond", label: "Diamond" }, { value: "none", label: "No icon" },
   ],
   direction: [{ value: "left", label: "Right to left (default)" }, { value: "right", label: "Left to right" }],
+  spacing: [{ value: "normal", label: "Normal" }, { value: "compact", label: "Compact: little space" }, { value: "spacious", label: "Spacious: lots of space" }],
   layoutMode: [
     { value: "grid", label: "Grid: all categories shown together (default)" },
     { value: "scroll", label: "Scrolling: visitors swipe or use the arrows" },
@@ -429,8 +433,8 @@ function ListBlock({
 }
 
 export default function PagesClient({
-  sections: initial, categories = [], products = [], bundleOpts = [], orderedPages = [], targets,
-}: { targets: LinkTargets; orderedPages?: string[]; sections: SiteSection[]; categories?: Opt[]; products?: Opt[]; bundleOpts?: { id: string; name: string; isActive: boolean }[] }) {
+  sections: initial, categories = [], products = [], bundleOpts = [], orderedPages = [], targets, menuDefault = [],
+}: { targets: LinkTargets; /** the phone menu until it is changed here */ menuDefault?: MenuLink[]; orderedPages?: string[]; sections: SiteSection[]; categories?: Opt[]; products?: Opt[]; bundleOpts?: { id: string; name: string; isActive: boolean }[] }) {
   const router = useRouter();
   const sections = initial; // latest data from the server (updates after router.refresh())
   const [modal, setModal] = useState<"create" | "edit" | null>(null);
@@ -504,6 +508,10 @@ export default function PagesClient({
     [n[i], n[j]] = [n[j], n[i]];
     setContactLinks(n);
   };
+  const menuLinks = parseMenuLinks(content.menuLinks) ?? menuDefault;
+  const setMenuLinks = (next: MenuLink[]) => setContent((c) => ({ ...c, menuLinks: JSON.stringify(next) }));
+  const editMenuLink = (i: number, change: Partial<MenuLink>) => setMenuLinks(menuLinks.map((x, j) => (j === i ? { ...x, ...change } : x)));
+  const moveMenuLink = (i: number, j: number) => { const n = [...menuLinks]; [n[i], n[j]] = [n[j], n[i]]; setMenuLinks(n); };
   const photos = parsePhotos(content.photos);
   const setPhotos = (next: ReviewPhotoDraft[]) => setContent((c) => ({ ...c, photos: JSON.stringify(next) }));
   const uploadPhotos = async (files: FileList) => {
@@ -922,6 +930,23 @@ export default function PagesClient({
                       ))}
                       <button type="button" onClick={() => setContactLinks([...contactLinks, { type: "instagram", value: "", label: "", label_ar: "" }])} className="px-3 py-1.5 text-xs border border-gray-200 rounded hover:bg-gray-50">+ Add a link</button>
                       <p className="text-[11px] text-gray-400">Type just the number or @handle. WhatsApp and phone numbers can start with 0. Customers see these as buttons on the Contact page.</p>
+                    </div>
+                  ) : field === "menuLinks" ? (
+                    <div className="space-y-3">
+                      {menuLinks.map((l, i) => (
+                        <div key={i} className="border border-gray-200 rounded p-3 space-y-2 bg-gray-50/50">
+                          <DestinationSelect value={l.url} onChange={(url) => editMenuLink(i, { url })} targets={targets} placeholder="— Choose a collection or page —" />
+                          <RichBox value={l.label} onChange={(label) => editMenuLink(i, { label })} placeholder="Text in the menu (empty = the collection's name)" />
+                          <RichBox dir="rtl" value={l.label_ar} onChange={(label_ar) => editMenuLink(i, { label_ar })} placeholder="النص بالعربية (optional)" />
+                          <div className="flex items-center gap-3 text-xs">
+                            <button type="button" onClick={() => moveMenuLink(i, i - 1)} disabled={i === 0} className="text-gray-500 hover:text-gray-800 disabled:opacity-30">↑ Up</button>
+                            <button type="button" onClick={() => moveMenuLink(i, i + 1)} disabled={i === menuLinks.length - 1} className="text-gray-500 hover:text-gray-800 disabled:opacity-30">↓ Down</button>
+                            <button type="button" onClick={() => setMenuLinks(menuLinks.filter((_, j) => j !== i))} className="text-red-500 hover:underline ml-auto">Remove</button>
+                          </div>
+                        </div>
+                      ))}
+                      <button type="button" onClick={() => setMenuLinks([...menuLinks, { url: "", label: "", label_ar: "" }])} className="px-3 py-1.5 text-xs border border-gray-200 rounded hover:bg-gray-50">+ Add a link</button>
+                      <p className="text-[11px] text-gray-400">Only what you put here shows in the menu, in this order. To make a text bold or bigger, select it and press B or A+. A link with no destination is not shown.</p>
                     </div>
                   ) : field === "photos" ? (
                     <div className="space-y-3">

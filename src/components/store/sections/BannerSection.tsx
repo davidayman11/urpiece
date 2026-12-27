@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { getLang } from "@/lib/lang-server";
 import { cx } from "@/lib/localize";
+import { spaceClass } from "@/lib/section-space";
 import { inkOnCream } from "@/lib/ink";
 
 interface Props {
@@ -17,7 +18,7 @@ export default async function BannerSection({ content }: Props) {
   const body = cx(content, "body", lang);
   const buttonText = cx(content, "buttonText", lang);
   return (
-    <section data-font-area="banner" className="py-14 md:py-24">
+    <section data-font-area="banner" className={spaceClass(content)}>
       {content.image && (
         <div className="relative aspect-[4/3] md:aspect-[21/9] overflow-hidden bg-[var(--cream-dark)]">
           <Image src={content.image} alt={stripRich(heading)} fill sizes="100vw" className="object-cover" />

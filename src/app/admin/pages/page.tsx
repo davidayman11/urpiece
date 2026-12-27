@@ -6,6 +6,7 @@ import AdminLayout from "@/components/admin/AdminLayout";
 import PagesClient from "@/components/admin/PagesClient";
 import { seedRecoSections } from "@/lib/reco-seed";
 import { getLinkTargets } from "@/lib/link-targets";
+import { defaultMenuLinks } from "@/lib/menu-links-server";
 import { applyOrder, getSavedOrder } from "@/lib/section-order";
 
 export const dynamic = "force-dynamic";
@@ -35,5 +36,6 @@ export default async function PagesAdminPage() {
     prisma.bundle.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, isActive: true } }),
     getLinkTargets(),
   ]);
-  return <AdminLayout><PagesClient targets={targets} orderedPages={orderedPages} sections={sections} categories={categories} products={products} bundleOpts={bundleOpts} /></AdminLayout>;
+  const menuDefault = await defaultMenuLinks(targets);
+  return <AdminLayout><PagesClient targets={targets} menuDefault={menuDefault} orderedPages={orderedPages} sections={sections} categories={categories} products={products} bundleOpts={bundleOpts} /></AdminLayout>;
 }

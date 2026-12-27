@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { getLang } from "@/lib/lang-server";
 import { cx } from "@/lib/localize";
+import { spaceClass } from "@/lib/section-space";
 import { inkOnCream } from "@/lib/ink";
 
 interface Props {
@@ -19,7 +20,7 @@ export default async function EditorialSection({ content }: Props) {
   const imageRight = content.imagePosition !== "left";
 
   return (
-    <section data-font-area="editorial" className="py-14 md:py-24">
+    <section data-font-area="editorial" className={spaceClass(content)}>
       <div className={`max-w-7xl mx-auto grid md:grid-cols-2 items-center gap-8 md:gap-16 ${imageRight ? "" : "md:[&>:first-child]:order-2"}`}>
         <div className="relative aspect-[4/5] overflow-hidden bg-[var(--cream-dark)]">
           {content.image && <Image src={content.image} alt={stripRich(heading)} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />}

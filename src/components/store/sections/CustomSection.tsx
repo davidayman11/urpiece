@@ -8,6 +8,7 @@ import FontScope from "@/components/store/sections/FontScope";
 import CustomLists from "@/components/store/sections/CustomLists";
 import SunHead from "@/components/store/SunHead";
 import Rays from "@/components/store/Rays";
+import { spaceClass } from "@/lib/section-space";
 import { inkOnCream } from "@/lib/ink";
 
 interface Props {
@@ -29,10 +30,9 @@ export default async function CustomSection({ content }: Props) {
   const colors = { ...content, headingColor: content.headingColor || content.textColor || "" };
   const lists = await CustomLists({ content, fields, head: titleOnly ? <SunHead content={colors} eyebrow={eyebrow} heading={heading} /> : undefined });
   if (lists && titleOnly) {
-    const pad = content.spacing === "spacious" ? "py-24 md:py-36" : content.spacing === "compact" ? "py-10 md:py-16" : "py-14 md:py-24";
     return (
       <FontScope content={content}>
-        <section style={{ background: content.bgColor || "transparent" }} className={pad}>{lists}</section>
+        <section style={{ background: content.bgColor || "transparent" }} className={spaceClass(content)}>{lists}</section>
       </FontScope>
     );
   }
@@ -41,7 +41,7 @@ export default async function CustomSection({ content }: Props) {
   return (
     <FontScope content={content}>
       {body}
-      <section style={{ background: content.bgColor || "transparent" }} className="pb-14 md:pb-24">{lists}</section>
+      <section style={{ background: content.bgColor || "transparent" }} className={`${spaceClass(content)} sec-join`}>{lists}</section>
     </FontScope>
   );
 }
@@ -64,11 +64,7 @@ async function CustomBody({ content }: Props) {
     !hasImage &&
     !["eyebrow", "heading", "subheading", "quote", "button"].some((f) => fields.includes(f) && (content[f] || content[`${f}Text`])) &&
     !fields.some((f) => f.startsWith("list"));
-  const spacing = content.spacing || "auto";
-  const pad =
-    spacing === "compact" || (spacing === "auto" && onlyShortText) ? "py-8 md:py-10"
-    : spacing === "spacious" ? "py-28 md:py-40"
-    : "py-20 md:py-28";
+  const pad = spaceClass(content, onlyShortText ? "compact" : "normal");
 
   const textBlock = (
     <div className="space-y-5">

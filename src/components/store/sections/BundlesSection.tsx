@@ -5,6 +5,7 @@ import { getLang } from "@/lib/lang-server";
 import { cx } from "@/lib/localize";
 import BundleCard from "@/components/store/BundleCard";
 import SunRow from "@/components/store/sections/SunRow";
+import { spaceClass } from "@/lib/section-space";
 import SunHead from "@/components/store/SunHead";
 import type { BundleView } from "@/lib/bundles";
 
@@ -17,7 +18,7 @@ export default async function BundlesSection({ bundles, content = {} }: { bundle
   const linkText = pick("linkText", "All bundles");
   const pair = bundles.length === 2;
   return (
-    <section data-font-area="bundles" className="py-14 md:py-24">
+    <section data-font-area="bundles" className={spaceClass(content)}>
       <SunRow
         layout="grid"
         className={pair ? "is-pair" : ""}

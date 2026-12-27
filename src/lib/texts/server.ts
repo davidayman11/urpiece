@@ -8,14 +8,18 @@ import type { Lang } from "@/lib/lang";
 /** Admin edits of Arabic texts are stored under "ar:<key>"; English edits under "<key>". */
 export const AR_PREFIX = "ar:";
 
+/** Every text the admin changed, in both languages. Read once per request. */
+export const getTextRows = cache(async (): Promise<{ key: string; value: string }[]> => {
+  try {
+    return await prisma.siteText.findMany();
+  } catch {
+    return []; // table not there yet / database hiccup: the site must still render with the defaults
+  }
+});
+
 /** Defaults + whatever the admin changed, for one language. Cached for the duration of one request. */
 const load = cache(async (lang: Lang): Promise<Record<string, string>> => {
-  let rows: { key: string; value: string }[] = [];
-  try {
-    rows = await prisma.siteText.findMany();
-  } catch {
-    // table not there yet / database hiccup: the site must still render with the defaults
-  }
+  const rows = await getTextRows();
   // Arabic: the Arabic default if we have one, otherwise the English text (so nothing is ever blank)
   const out: Record<string, string> = lang === "ar" ? { ...TEXT_DEFAULTS, ...AR_DEFAULTS } : { ...TEXT_DEFAULTS };
   for (const r of rows) {

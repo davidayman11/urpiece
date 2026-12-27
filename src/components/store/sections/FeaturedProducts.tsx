@@ -6,6 +6,7 @@ import { cx } from "@/lib/localize";
 import ProductCard from "@/components/store/ProductCard";
 import { toCard } from "@/lib/product-card";
 import SunRow from "@/components/store/sections/SunRow";
+import { spaceClass } from "@/lib/section-space";
 import SunHead from "@/components/store/SunHead";
 import type { Product, Variant, Category } from "@prisma/client";
 
@@ -21,7 +22,7 @@ export default async function FeaturedProducts({ products, content = {} }: Props
   const linkText = cx(content, "linkText", lang) || "View All";
 
   return (
-    <section data-font-area="featured" className="py-14 md:py-24">
+    <section data-font-area="featured" className={spaceClass(content)}>
       <SunRow
         layout="grid"
         head={<SunHead content={content} eyebrow={eyebrow} heading={heading} />}

@@ -13,6 +13,7 @@ import { getLang } from "@/lib/lang-server";
 import type { Lang } from "@/lib/lang";
 import { cx } from "@/lib/localize";
 import { parseJson } from "@/lib/utils";
+import { getMenuLinks } from "@/lib/menu-links-server";
 import CartSync from "@/components/store/CartSync";
 
 export const dynamic = "force-dynamic";
@@ -23,13 +24,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: { absolute: title, template: `%s | ${title}` }, description: t("site.description") };
 }
 
-async function getSiteTagline(lang: Lang) {
+/** Admin > Pages > Site Settings */
+async function getSiteSettings(): Promise<Record<string, string>> {
   const section = await prisma.siteSection.findFirst({
     where: { pageSlug: "site", type: "settings", isVisible: true },
   });
-  if (!section) return "";
-  const c = parseJson<Record<string, string>>(section.content, {});
-  return cx(c, "tagline", lang);
+  return parseJson<Record<string, string>>(section?.content || "{}", {});
 }
 
 async function getAnnouncement(lang: Lang) {
@@ -52,8 +52,11 @@ async function getAnnouncement(lang: Lang) {
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
-  const [tagline, announcement, customer, bundleCount, texts, fonts, payment] = await Promise.all([
-    getSiteTagline(lang), getAnnouncement(lang), getCustomer(), prisma.bundle.count({ where: { isActive: true } }), getTexts(lang), getFontSettings(),
+  const settings = getSiteSettings();
+  const [tagline, collections, announcement, customer, bundleCount, texts, fonts, payment] = await Promise.all([
+    settings.then((s) => cx(s, "tagline", lang)),
+    settings.then((s) => getMenuLinks(s.menuLinks, lang).catch(() => [])), // a menu without its extra links is better than no page
+    getAnnouncement(lang), getCustomer(), prisma.bundle.count({ where: { isActive: true } }), getTexts(lang), getFontSettings(),
     prisma.paymentSettings.findFirst({ select: { freeShippingMin: true } }),
   ]);
   // Fonts chosen in Admin > Fonts / Site Text: CSS for the sections + one Google Fonts link for the extra fonts
@@ -69,7 +72,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       {fontCss && <style dangerouslySetInnerHTML={{ __html: fontCss }} />}
     <div style={{ "--announce-h": announcement ? `${ANNOUNCEMENT_HEIGHT}px` : "0px" } as React.CSSProperties}>
       {announcement && <AnnouncementBar {...announcement} />}
-      <Navbar tagline={tagline} customerName={customer?.name || ""} hasBundles={bundleCount > 0} freeMin={payment?.freeShippingMin || 0} />
+      <Navbar tagline={tagline} collections={collections} customerName={customer?.name || ""} hasBundles={bundleCount > 0} freeMin={payment?.freeShippingMin || 0} />
       <main className="min-h-screen" style={{ paddingTop: "var(--announce-h)" }}>{children}</main>
       <Footer />
       <PopupManager />

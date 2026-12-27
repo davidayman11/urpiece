@@ -5,6 +5,7 @@ import type { Category } from "@prisma/client";
 import { getLang } from "@/lib/lang-server";
 import { cx } from "@/lib/localize";
 import SunRow from "@/components/store/sections/SunRow";
+import { spaceClass } from "@/lib/section-space";
 import SunHead from "@/components/store/SunHead";
 import CategoryDoor from "@/components/store/CategoryDoor";
 
@@ -25,7 +26,7 @@ export default async function CategoryGrid({ categories, content = {} }: Props) 
   const layout = mode === "grid" ? "grid" : categories.length <= 12 && categories.length >= 4 ? "slits" : "row";
 
   return (
-    <section data-font-area="categories" className="pt-14 pb-12 md:pt-24 md:pb-20">
+    <section data-font-area="categories" className={spaceClass(content)}>
       <SunRow
         layout={layout}
         auto={mode === "auto"}
