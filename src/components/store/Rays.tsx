@@ -8,8 +8,10 @@ interface Props {
   /** distance from the centre to the start of the rays, and their longest length, in em */
   inner?: number;
   reach?: number;
-  /** with more than 8 rays: the angle of the last one (-82 = the mark, -30 leaves room for text under it) */
+  /** the angle of the last ray (-82 = the mark, -30 leaves room for text under it) */
   last?: number;
+  /** the angle of the first one (113 = the mark, 30 leaves room for text above it) */
+  first?: number;
   /** all the way round instead of the opening of the mark */
   full?: boolean;
   /** "load" = grow when the page opens, "view" = grow as they scroll into view, "none" = just there */
@@ -20,8 +22,8 @@ interface Props {
 }
 
 /** The rays of the logo. Decoration only: whatever they count is always written as text too. */
-export default function Rays({ count = 8, lit, inner = 0.75, reach = 0.8, full = false, last, grow = "view", place = "word", className = "" }: Props) {
-  const rays = makeRays(count, inner, reach, full, last);
+export default function Rays({ count = 8, lit, inner = 0.75, reach = 0.8, full = false, last, first, grow = "view", place = "word", className = "" }: Props) {
+  const rays = makeRays(count, inner, reach, full, last, first);
   const on = lit ?? rays.length;
   const R = Math.round((inner + reach) * 1000) / 1000;
   const groups = rays.length > 8 ? 5 : rays.length;

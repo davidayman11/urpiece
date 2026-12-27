@@ -66,6 +66,10 @@ async function CustomBody({ content }: Props) {
     !fields.some((f) => f.startsWith("list"));
   const pad = spaceClass(content, onlyShortText ? "compact" : "normal");
 
+  // the rays around the title keep clear of the words right above and below it
+  const textAbove = fields.includes("eyebrow") && !!content.eyebrow;
+  const textBelow = ["subheading", "body", "quote", "button"].some((f) => fields.includes(f) && !!(content[f] || content[`${f}Text`]));
+
   const textBlock = (
     <div className="space-y-5">
       {fields.includes("eyebrow") && content.eyebrow && (
@@ -77,7 +81,7 @@ async function CustomBody({ content }: Props) {
         <h2 className="font-serif text-[2.6rem] md:text-[4.2rem] font-light leading-[1] tracking-[-0.015em]" style={{ color: isFullImage ? undefined : fg }}>
           <span className="relative inline-block max-w-full">
             <RichText text={L(lang, content.heading, content.heading_ar)} style={fieldSizeStyle(content, "heading")} />
-            {layout !== "centered" && <Rays inner={0.85} reach={0.75} />}
+            {layout !== "centered" && <Rays inner={0.85} reach={0.75} first={textAbove ? 30 : undefined} last={textBelow ? -30 : undefined} />}
           </span>
         </h2>
       )}
