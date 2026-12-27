@@ -2,18 +2,9 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import DestinationSelect from "@/components/admin/DestinationSelect";
+import type { LinkTargets } from "@/lib/link-targets";
 
-const PAGE_OPTIONS = [
-  { label: "Home", value: "/" },
-  { label: "Shop — All", value: "/shop" },
-  { label: "Shop — Necklaces", value: "/shop?category=necklaces" },
-  { label: "Shop — Earrings", value: "/shop?category=earrings" },
-  { label: "Shop — Rings", value: "/shop?category=rings" },
-  { label: "Shop — Bracelets", value: "/shop?category=bracelets" },
-  { label: "About", value: "/about" },
-  { label: "Contact", value: "/contact" },
-  { label: "My Orders", value: "/orders" },
-];
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import type { Popup } from "@prisma/client";
@@ -31,7 +22,7 @@ const emptyForm = (): Form => ({
   image: "", promoCode: "", frequency: "ONCE_PER_SESSION", isActive: true, startsAt: "", expiresAt: "",
 });
 
-export default function PopupsAdminClient({ popups, products, promoCodes }: { popups: Popup[]; products: { slug: string; name: string }[]; promoCodes: string[] }) {
+export default function PopupsAdminClient({ popups, products, promoCodes, targets }: { targets: LinkTargets; popups: Popup[]; products: { slug: string; name: string }[]; promoCodes: string[] }) {
   const router = useRouter();
   const [modal, setModal] = useState<"create" | "edit" | null>(null);
   const [form, setForm] = useState<Form>(emptyForm());
@@ -167,22 +158,7 @@ export default function PopupsAdminClient({ popups, products, promoCodes }: { po
               </div>
               <div>
                 <label className="text-xs text-gray-500 mb-1 block">Button goes to</label>
-                <select value={form.buttonUrl} onChange={f("buttonUrl")} className="w-full border border-gray-200 rounded px-3 py-2 text-sm">
-                  <option value="">— Select a page or product —</option>
-                  <optgroup label="Pages">
-                    {PAGE_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Products">
-                    {products.map((p) => (
-                      <option key={p.slug} value={`/product/${p.slug}`}>{p.name}</option>
-                    ))}
-                  </optgroup>
-                  {form.buttonUrl && !PAGE_OPTIONS.some((o) => o.value === form.buttonUrl) && !products.some((p) => `/product/${p.slug}` === form.buttonUrl) && (
-                    <option value={form.buttonUrl}>{form.buttonUrl}</option>
-                  )}
-                </select>
+                <DestinationSelect value={form.buttonUrl} onChange={(v) => setForm((prev) => ({ ...prev, buttonUrl: v }))} targets={targets} products={products} placeholder="— Select a page or product —" />
               </div>
               <div>
                 <label className="text-xs text-gray-500 mb-1 block">Promo code to show (customers can copy it)</label>

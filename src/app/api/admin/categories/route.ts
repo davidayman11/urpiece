@@ -16,7 +16,8 @@ export async function POST(req: NextRequest) {
   const { name, nameAr, descriptionAr, description, image, isActive, sortOrder } = await req.json();
   if (!name) return NextResponse.json({ error: "Name required" }, { status: 400 });
 
-  const slug = slugify(name);
+  // a name with no Latin letters gives an empty address, which no link could open
+  const slug = slugify(name) || `collection-${Date.now().toString(36)}`;
   const existing = await prisma.category.findUnique({ where: { slug } });
   if (existing) return NextResponse.json({ error: "Category slug already exists" }, { status: 400 });
 

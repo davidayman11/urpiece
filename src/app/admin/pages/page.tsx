@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import AdminLayout from "@/components/admin/AdminLayout";
 import PagesClient from "@/components/admin/PagesClient";
 import { seedRecoSections } from "@/lib/reco-seed";
+import { getLinkTargets } from "@/lib/link-targets";
 import { applyOrder, getSavedOrder } from "@/lib/section-order";
 
 export const dynamic = "force-dynamic";
@@ -28,10 +29,11 @@ export default async function PagesAdminPage() {
     if (saved) orderedPages.push(slug);
     sections.push(...(slug === "home" ? applyOrder(rows, saved) : applyOrder(rows, saved, false)));
   }
-  const [categories, products, bundleOpts] = await Promise.all([
+  const [categories, products, bundleOpts, targets] = await Promise.all([
     prisma.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, isActive: true } }),
     prisma.product.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, isActive: true, isFeatured: true } }),
     prisma.bundle.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, isActive: true } }),
+    getLinkTargets(),
   ]);
-  return <AdminLayout><PagesClient orderedPages={orderedPages} sections={sections} categories={categories} products={products} bundleOpts={bundleOpts} /></AdminLayout>;
+  return <AdminLayout><PagesClient targets={targets} orderedPages={orderedPages} sections={sections} categories={categories} products={products} bundleOpts={bundleOpts} /></AdminLayout>;
 }

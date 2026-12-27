@@ -1,6 +1,8 @@
 "use client";
 
 import RichToolbar from "@/components/admin/RichToolbar";
+import DestinationSelect from "@/components/admin/DestinationSelect";
+import type { LinkTargets } from "@/lib/link-targets";
 import { toggleMarker, type RichKind } from "@/lib/rich";
 import { FONT_CATALOG, FONT_CATEGORY_LABELS, TEXT_SIZES, type FontCategory } from "@/lib/fonts";
 import { LINK_TYPES, parseContactLinks, type ContactLink } from "@/lib/contact-links";
@@ -9,18 +11,6 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { parseJson } from "@/lib/utils";
 import type { SiteSection } from "@prisma/client";
-
-const PAGE_OPTIONS = [
-  { label: "Home", value: "/" },
-  { label: "Shop — All", value: "/shop" },
-  { label: "Shop — Necklaces", value: "/shop?category=necklaces" },
-  { label: "Shop — Earrings", value: "/shop?category=earrings" },
-  { label: "Shop — Rings", value: "/shop?category=rings" },
-  { label: "Shop — Bracelets", value: "/shop?category=bracelets" },
-  { label: "About", value: "/about" },
-  { label: "Contact", value: "/contact" },
-  { label: "My Orders", value: "/orders" },
-];
 
 const PAGE_SLUGS = [
   { label: "Home Page", value: "home" },
@@ -439,8 +429,8 @@ function ListBlock({
 }
 
 export default function PagesClient({
-  sections: initial, categories = [], products = [], bundleOpts = [], orderedPages = [],
-}: { orderedPages?: string[]; sections: SiteSection[]; categories?: Opt[]; products?: Opt[]; bundleOpts?: { id: string; name: string; isActive: boolean }[] }) {
+  sections: initial, categories = [], products = [], bundleOpts = [], orderedPages = [], targets,
+}: { targets: LinkTargets; orderedPages?: string[]; sections: SiteSection[]; categories?: Opt[]; products?: Opt[]; bundleOpts?: { id: string; name: string; isActive: boolean }[] }) {
   const router = useRouter();
   const sections = initial; // latest data from the server (updates after router.refresh())
   const [modal, setModal] = useState<"create" | "edit" | null>(null);
@@ -823,10 +813,7 @@ export default function PagesClient({
                         <div className="space-y-2">
                           <input value={content.buttonText || ""} onChange={(e) => setContent((c) => ({ ...c, buttonText: e.target.value }))} placeholder="Button text (e.g. Shop Now)" className="w-full border border-gray-200 rounded px-3 py-2 text-sm" />
                           <input dir="rtl" value={content.buttonText_ar || ""} onChange={(e) => setContent((c) => ({ ...c, buttonText_ar: e.target.value }))} placeholder="نص الزر بالعربية (optional)" className="w-full border border-gray-200 rounded px-3 py-2 text-sm" />
-                          <select value={content.buttonUrl || ""} onChange={(e) => setContent((c) => ({ ...c, buttonUrl: e.target.value }))} className="w-full border border-gray-200 rounded px-3 py-2 text-sm">
-                            <option value="">— Select a destination page —</option>
-                            {PAGE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                          </select>
+                          <DestinationSelect value={content.buttonUrl || ""} onChange={(v) => setContent((c) => ({ ...c, buttonUrl: v }))} targets={targets} />
                         </div>
                       ) : fieldKey === "image" ? (
                         <div className="space-y-2">
@@ -1081,16 +1068,7 @@ export default function PagesClient({
                       {SELECT_FIELDS[field].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </select>
                   ) : URL_FIELDS.has(field) ? (
-                    <select
-                      value={content[field] || ""}
-                      onChange={(e) => setContent((c) => ({ ...c, [field]: e.target.value }))}
-                      className="w-full border border-gray-200 rounded px-3 py-2 text-sm"
-                    >
-                      <option value="">— Select a page —</option>
-                      {PAGE_OPTIONS.map((o) => (
-                        <option key={o.value} value={o.value}>{o.label}</option>
-                      ))}
-                    </select>
+                    <DestinationSelect value={content[field] || ""} onChange={(v) => setContent((c) => ({ ...c, [field]: v }))} targets={targets} placeholder="— Select a page —" />
                   ) : RICH_FIELDS.has(field) ? (
                     <div className="space-y-2">
                       <RichBox
