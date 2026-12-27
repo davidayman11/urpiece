@@ -1,4 +1,4 @@
-import { giftIdsOf, MAX_GIFTS } from "@/lib/gift-options";
+import { giftIdsOf } from "@/lib/gift-options";
 
 export function parseRule(b: Record<string, unknown>) {
   const name = String(b.name || "").trim();
@@ -17,7 +17,6 @@ export function parseRule(b: Record<string, unknown>) {
   if (!name) return { error: "Give the discount a name" };
   if (isGift) {
     if (giftIds.length === 0) return { error: "Choose the products customers can pick from" };
-    if (giftIds.length > MAX_GIFTS) return { error: `Choose up to ${MAX_GIFTS} gifts` };
     if (minAmount <= 0 && minItems <= 0) return { error: "Set the order total (or number of products) needed to get the free gift" };
   } else if (isCheapest) {
     if (minItems < 2) return { error: "Set the number of products in the cart (2 or more). For \"buy 2, get 1 free\" write 3: the free one counts too." };

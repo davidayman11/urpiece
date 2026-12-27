@@ -41,6 +41,8 @@ export const cartTexts: TextDef[] = [
   { key: "cart.gift.selected", group: G, label: "Free gift — Button under a chosen gift", default: "Selected ✓" },
   { key: "cart.gift.count", group: G, label: "Free gift — How many are chosen ({n} of {max})", default: "{n} of {max} chosen" },
   { key: "cart.gift.swap", group: G, label: "Free gift — Line when all gifts are chosen", default: "To change it, tap your gift again, then pick another." },
+  { key: "cart.gift.showAll", group: G, label: "Free gift — Button that opens a long list ({n} = number of gifts)", default: "Show all {n} gifts" },
+  { key: "cart.gift.showFewer", group: G, label: "Free gift — Button that closes the long list", default: "Show fewer" },
   { key: "cart.gift.free", group: G, label: "Free gift — Green badge on the photo (also at checkout)", default: "FREE" },
   { key: "cart.gift.tag", group: G, label: "Free gift — Tag on the gift in the summary (also at checkout)", default: "Free gift" },
   { key: "cart.summary.giftUnlocked", group: G, label: "Cart — Free gift unlocked ({product} = the gift)", default: "You've unlocked a free {product}!" },

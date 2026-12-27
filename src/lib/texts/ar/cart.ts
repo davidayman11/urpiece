@@ -19,6 +19,8 @@ export const arCart: Record<string, string> = {
   "cart.gift.selected": "تم الاختيار ✓",
   "cart.gift.count": "اخترتِ {n} من {max}",
   "cart.gift.swap": "لتغييرها، اضغطي على هديتكِ مرة أخرى ثم اختاري غيرها.",
+  "cart.gift.showAll": "عرض كل الهدايا ({n})",
+  "cart.gift.showFewer": "عرض أقل",
   "cart.gift.free": "مجاناً",
   "cart.gift.tag": "هدية مجانية",
   "cart.summary.giftUnlocked": "لقد حصلتِ على {product} مجاناً!",

@@ -500,7 +500,7 @@ html[lang="ar"] .page-title { line-height: 1.3; font-weight: 400; font-size: cla
 [dir="rtl"] .gift-bar { --ticks: repeating-linear-gradient(-90deg, currentColor 0 2px, transparent 2px 9px); }
 .gift-bar::before { width: 100%; opacity: 0.28; }
 .gift-bar span { transition: width 0.9s var(--silk); }
-.gift-pick { margin-top: 2.4rem; }
+.gift-pick { margin-top: 2.4rem; scroll-margin-top: 90px; }
 .gift-pick.is-compact { margin-top: 0.4rem; }
 .gift-banner { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.3rem; background: linear-gradient(97deg, #7F3549, #99495F 38%, #8A3F53 62%, #74303F); color: #fff; }
 .gift-sun { position: relative; flex: none; width: 3.9rem; height: 3.9rem; display: grid; place-items: center; }
@@ -519,6 +519,10 @@ html[lang="ar"] .page-title { line-height: 1.3; font-weight: 400; font-size: cla
 @media (max-width: 400px) { .gift-banner { gap: 0.8rem; padding-inline: 0.9rem; } .gift-sun { width: 3rem; height: 3rem; } }
 @media (min-width: 768px) { .gift-pick:not(.is-compact) .gift-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.6rem 1.2rem; overflow: visible; } }
 
+/* "Show all": every gift under each other instead of one row that scrolls */
+.gift-pick.is-all .gift-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem 0.9rem; overflow: visible; }
+@media (min-width: 768px) { .gift-pick.is-all:not(.is-compact) .gift-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.6rem 1.2rem; } }
+
 /* cart: the total in the middle of its rays */
 .cart-sun { position: relative; width: min(21rem, 82vw); aspect-ratio: 1; margin: 0 auto 1.2rem; display: grid; place-items: center; text-align: center; }
 .cart-sun .rays line { stroke-width: 1.8px; }
@@ -526,25 +530,40 @@ html[lang="ar"] .page-title { line-height: 1.3; font-weight: 400; font-size: cla
 .cart-sun.is-full .rays { color: var(--rose); }
 .cart-total { font-size: clamp(2.3rem, 10vw, 3rem); line-height: 1.05; color: var(--dark); white-space: nowrap; }
 
-/* countdown: the time left inside sixty rays, one for every second */
-.count-in { max-width: 80rem; margin-inline: auto; padding-inline: 1.35rem; display: grid; gap: 2.4rem; justify-items: center; align-items: center; text-align: center; }
-.count-words { display: flex; flex-direction: column; align-items: center; max-width: 100%; }
-.count-eyebrow { font-size: 1.05rem; margin-bottom: 0.7rem; color: var(--count-rays, var(--gold-light)); }
-.count-title { font-size: clamp(2.6rem, 6vw, 4.8rem); font-weight: 300; line-height: 1; letter-spacing: -0.015em; text-wrap: balance; overflow-wrap: anywhere; }
-[dir="rtl"] .count-title { line-height: 1.3; letter-spacing: 0; }
-.count-body { margin-top: 1.1rem; font-size: 1.08rem; line-height: 1.6; max-width: 44ch; white-space: pre-line; opacity: 0.85; }
-.count-btn { margin-top: 1.9rem; }
-.count-sun { container-type: inline-size; position: relative; width: min(29rem, 86vw); aspect-ratio: 1; display: grid; place-items: center; }
-.count-sun .rays { color: var(--count-rays, var(--gold-light)); }
-.count-sun .rays line { stroke-width: 1.7px; }
-.count-sun .rays .pale { opacity: 0.22; }
-.count-parts { display: flex; justify-content: center; }
-.count-part { width: 17.8cqi; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; }
-.count-part b { font-weight: 300; font-size: 12.4cqi; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
-.count-part span { font-size: clamp(0.76rem, 3.8cqi, 1rem); opacity: 0.8; }
+/* countdown: a slim strip. Text, the time left and the button in one row; along the bottom edge sixty short rays, one for every second */
+.count { --y: 0.85rem; --under: 0px; position: relative; z-index: 2; padding-block: calc(var(--under) + var(--y)) calc(var(--y) + 0.5rem); }
+.count.sec-compact { --y: 0.45rem; }
+.count.sec-spacious { --y: 1.7rem; }
+/* first on the page: the menu bar lies over the top 60px */
+main > div:first-child > .count:first-child, main > div:first-child > div:first-child > .count:first-child,
+main > script:first-child + .count, main > script:first-child + div > .count:first-child { --under: 60px; }
+/* the home banner right under a strip doesn't need its own room for the menu bar */
+.count + .hero, .count + div > .hero:first-child, div:has(> .count) + .hero { padding-top: 0; }
+.count-in { max-width: 80rem; margin-inline: auto; padding-inline: 1.35rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem 1.6rem; }
+.count-words { min-width: 0; text-align: center; }
+.count-eyebrow { font-size: 0.9rem; line-height: 1.35; color: var(--count-rays, var(--gold-light)); }
+.count-title { font-size: 1.45rem; font-weight: 400; line-height: 1.15; overflow-wrap: anywhere; }
+[dir="rtl"] .count-title { line-height: 1.4; }
+.count-body { font-size: 0.95rem; line-height: 1.4; max-width: 60ch; white-space: pre-line; opacity: 0.85; }
+.count-btn { min-height: 2.75rem; padding-block: 0.4rem !important; }
+.count-parts { display: flex; align-items: baseline; gap: 0.9rem; white-space: nowrap; }
+.count-part { display: flex; align-items: baseline; gap: 0.3rem; }
+.count-part b { min-width: 2ch; text-align: end; font-weight: 400; font-size: 1.9rem; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
+.count-part span { font-size: 0.85rem; opacity: 0.85; }
+.count-ticks { position: absolute; inset-inline: 0; bottom: 0; height: 0.5rem; color: var(--count-rays, var(--gold-light)); }
+.count-ticks i { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 120 - 1px), currentColor calc(100% / 120 - 1px) calc(100% / 120 + 1px), transparent calc(100% / 120 + 1px) calc(100% / 60)); }
+.count-ticks i:first-child { opacity: 0.25; }
+@media (max-width: 899px) {
+  .has-words .count-words { flex: 1 1 100%; }
+  /* a long time left (days) stays on one line on the smallest phones */
+  .count-parts { gap: clamp(0.45rem, 2.4vw, 0.9rem); }
+  .count-part { gap: 0.2rem; }
+  .count-part b { font-size: clamp(1.3rem, 6.4vw, 1.9rem); }
+  .count-part span { font-size: clamp(0.72rem, 3.3vw, 0.85rem); }
+}
 @media (min-width: 900px) {
-  .has-words .count-in { grid-template-columns: 1.15fr 1fr; gap: 3rem; text-align: start; }
-  .has-words .count-words { align-items: flex-start; justify-self: start; }
+  .has-words .count-in { justify-content: space-between; }
+  .has-words .count-words { flex: 1 1 0; text-align: start; }
 }
 
 /* checkout: a ray for each step */

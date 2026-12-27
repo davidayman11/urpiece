@@ -21,7 +21,7 @@ export default async function CountdownSection({ content }: { content: Record<st
   const headingField = done ? "doneText" : "heading";
   const body = done ? "" : cx(content, "body", lang);
   const button = content.buttonUrl ? cx(content, "buttonText", lang) : "";
-  const words = !!(eyebrow || heading || body || button);
+  const words = !!(eyebrow || heading || body);
 
   return (
     <section
@@ -39,10 +39,10 @@ export default async function CountdownSection({ content }: { content: Record<st
               </h2>
             )}
             {body && <p className="count-body"><RichText text={body} style={fieldSizeStyle(content, "body")} /></p>}
-            {button && <Link href={content.buttonUrl} className="btn btn-rays count-btn"><RichText text={button} style={fieldSizeStyle(content, "buttonText")} /></Link>}
           </div>
         )}
-        {!done && <Countdown end={state.end} now={state.now} />}
+        {!done && <Countdown end={state.end} now={state.now} rtl={lang === "ar"} />}
+        {button && <Link href={content.buttonUrl} className="btn count-btn"><RichText text={button} style={fieldSizeStyle(content, "buttonText")} /></Link>}
       </div>
     </section>
   );

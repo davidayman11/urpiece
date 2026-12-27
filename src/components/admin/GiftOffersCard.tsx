@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/utils";
-import { giftIdsOf, MAX_GIFTS } from "@/lib/gift-options";
+import { giftIdsOf } from "@/lib/gift-options";
 import type { DiscountRule } from "@prisma/client";
 
 /** A product (one colour or size of it) that can be given free */
@@ -66,7 +66,6 @@ export default function GiftOffersCard({ offers, products, toLocal, Toggle, onTo
   const shown = products.filter((p) => p.stock > 0 && words.every((w) => p.label.toLowerCase().includes(w)));
   const soldOut = (form?.giftIds ?? []).filter((id) => !((byId(id)?.stock ?? 0) > 0));
   const limit = Math.max(1, Math.floor(Number(form?.giftLimit) || 1));
-  const full = (form?.giftIds.length ?? 0) >= MAX_GIFTS;
   const flip = (id: string) => setForm((f) => (f ? { ...f, giftIds: f.giftIds.includes(id) ? f.giftIds.filter((x) => x !== id) : [...f.giftIds, id] } : f));
 
   return (
@@ -158,8 +157,8 @@ export default function GiftOffersCard({ offers, products, toLocal, Toggle, onTo
                     const on = form.giftIds.includes(p.id);
                     return (
                       <li key={p.id}>
-                        <label className={`flex items-center gap-3 px-3 py-2 cursor-pointer ${on ? "bg-[#A8975E]/10" : "hover:bg-gray-50"} ${full && !on ? "opacity-50" : ""}`}>
-                          <input type="checkbox" checked={on} disabled={full && !on} onChange={() => flip(p.id)} />
+                        <label className={`flex items-center gap-3 px-3 py-2 cursor-pointer ${on ? "bg-[#A8975E]/10" : "hover:bg-gray-50"}`}>
+                          <input type="checkbox" checked={on} onChange={() => flip(p.id)} />
                           <span className="relative w-9 h-11 shrink-0 bg-gray-100 overflow-hidden rounded-sm">{p.image && <Image src={p.image} alt="" fill sizes="36px" className="object-cover" />}</span>
                           <span className="min-w-0">
                             <span className="block text-sm text-gray-800 leading-tight">{p.label}</span>

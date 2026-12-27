@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useState } from "react";
 import Image from "next/image";
 import Rays from "@/components/store/Rays";
 import { Txt, useLang, useT } from "@/components/store/TextsProvider";
@@ -26,14 +27,22 @@ export function GiftProgress({ title, done, children }: { title: string; done: n
   );
 }
 
+/** A long list starts with this many gifts and a "Show all" button (two rows on a computer) */
+const FIRST = 8;
+
 /** Amount reached: the gifts to choose from. compact = one row that scrolls sideways (checkout) */
 export function GiftPicker({ offer, picked, onChange, compact }: { offer: GiftOffer; picked: string[]; onChange: (ids: string[]) => void; compact?: boolean }) {
   const lang = useLang();
   const t = useT();
   const full = picked.length >= offer.limit;
   const many = offer.limit > 1;
+  const top = useRef<HTMLDivElement>(null);
+  const [all, setAll] = useState(false);
+  const long = offer.options.length > FIRST;
+  // a picked gift always stays in sight
+  const shown = all || !long ? offer.options : offer.options.filter((o, i) => i < FIRST || picked.includes(o.variantId));
   return (
-    <div className={`gift-pick ${compact ? "is-compact" : ""}`}>
+    <div ref={top} className={`gift-pick ${compact ? "is-compact" : ""} ${all && long ? "is-all" : ""}`}>
       {!compact && (
         <div className="gift-banner">
           <span className="gift-sun"><Rays count={16} full place="center" grow="load" inner={0.55} reach={0.45} /><GiftIcon /></span>
@@ -44,7 +53,7 @@ export function GiftPicker({ offer, picked, onChange, compact }: { offer: GiftOf
         </div>
       )}
       <ul className="gift-row">
-        {offer.options.map((o) => {
+        {shown.map((o) => {
           const n = itemNames(o, lang);
           const on = picked.includes(o.variantId);
           return (
@@ -67,6 +76,14 @@ export function GiftPicker({ offer, picked, onChange, compact }: { offer: GiftOf
           );
         })}
       </ul>
+      {long && (
+        <button
+          type="button" aria-expanded={all} className="min-h-11 text-[0.95rem] text-[var(--dark)] underline underline-offset-4 hover:text-[var(--oxblood)] transition-colors"
+          onClick={() => { setAll(!all); if (all) top.current?.scrollIntoView({ block: "start" }); }}
+        >
+          <Txt k={all ? "cart.gift.showFewer" : "cart.gift.showAll"} vars={{ n: offer.options.length }} />
+        </button>
+      )}
       {(many || full) && (
         <p className="mt-3 text-[0.95rem] text-[var(--dark-muted)]" aria-live="polite">
           {many && <Txt k="cart.gift.count" vars={{ n: picked.length, max: offer.limit }} />}{many && full && " · "}{full && <Txt k="cart.gift.swap" />}

@@ -1,8 +1,5 @@
 import type { NamedItem } from "@/lib/localize";
 
-/** How many products one free-gift offer can list */
-export const MAX_GIFTS = 30;
-
 /** A free gift the customer can have, as the cart and checkout show it. price = what it normally costs */
 export interface GiftOption extends NamedItem { variantId: string; image: string; price: number }
 

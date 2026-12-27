@@ -36,9 +36,11 @@ export default function CartPage() {
   useEffect(() => {
     if (items.length === 0) return;
     let cancelled = false;
-    const timer = setTimeout(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    // a check that failed (no connection for a moment) is tried again twice, or an earned gift would not show
+    const check = (wait: number, retries: number) => { timer = setTimeout(() => {
       fetch("/api/checkout/quote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: toQuoteItems(items) }) })
-        .then((r) => (r.ok ? r.json() : null))
+        .then((r) => { if (r.status >= 500) throw new Error("quote"); return r.ok ? r.json() : null; })
         .then((q: Quote | null) => {
           if (cancelled) return;
           setOffer(q);
@@ -49,8 +51,14 @@ export default function CartPage() {
           if (q && keep.length !== had.length) setGifts(keep);
           if (q) setPrices(Object.fromEntries(q.lines.filter((l) => !l.bundleName && !l.gift).map((l) => [l.variantId, l.shopPrice])));
         })
-        .catch(() => { if (!cancelled) { setOffer(null); setChecked(items); } });
-    }, 200);
+        .catch(() => {
+          if (cancelled) return;
+          if (retries > 0) return check(2000, retries - 1);
+          setOffer(null);
+          setChecked(items);
+        });
+    }, wait); };
+    check(200, 2);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [items, setPrices, setGifts]);
 
