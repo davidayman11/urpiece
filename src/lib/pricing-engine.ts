@@ -5,6 +5,8 @@ import { bundlePrice, allocateBundle } from "@/lib/bundles";
 import type { PromoCode } from "@prisma/client";
 import type { Lang } from "@/lib/lang";
 import { L } from "@/lib/localize";
+import { coverImage, parseImgs } from "@/lib/product-images";
+import { giftIdsOf, givenGifts, type GiftOffer } from "@/lib/gift-options";
 import { priceChosenPackaging } from "@/lib/packaging-price";
 import { TEXT_DEFAULTS, formatText, type TFunction } from "@/lib/texts";
 
@@ -35,6 +37,8 @@ export interface QuoteInput {
   promoCode?: string | null;
   city?: string | null;
   governorate?: string | null;
+  /** Orders: the free gifts the customer picked. They are checked again here: in the offer, in stock, not too many */
+  giftVariantIds?: string[] | null;
   /** Orders: throw on a bad promo code / unknown city instead of returning a message */
   strict?: boolean;
   /** is a customer signed in? (promo codes can require it) */
@@ -105,8 +109,10 @@ export interface Quote {
     allowFull: boolean;
     addShipping: boolean;
   };
-  /** the free gift this order gets (if any) */
-  gift: { name: string; productName: string; variantName: string } | null;
+  /** the free gift offer this order reached (if any) and every gift the customer can pick from */
+  gift: GiftOffer | null;
+  /** a free gift offer was reached, but it can't be used together with the promo code */
+  giftNotWithPromo: boolean;
   /** the cheapest piece of the cart, free because of a "cheapest item free" discount (already taken off the subtotal) */
   freeItem: { name: string; variantId: string; productName: string; variantName: string; amount: number } | null;
   /** Human labels of the discounts that ended up applied */
@@ -248,11 +254,12 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     (r) => (!r.startsAt || r.startsAt <= now) && (!r.endsAt || r.endsAt >= now)
   );
 
-  // ---- free-gift rules: the gift must be active and in stock (on top of what's already in the cart)
-  const giftRules = activeRules.filter((r) => r.type === "GIFT" && r.giftVariantId);
+  // ---- free-gift rules: a gift must be active and in stock (on top of what's already in the cart)
+  const giftRules = activeRules.filter((r) => r.type === "GIFT").map((r) => ({ r, ids: giftIdsOf(r.giftVariantId) }));
   const giftVariants = giftRules.length
-    ? await prisma.variant.findMany({ where: { id: { in: giftRules.map((r) => r.giftVariantId as string) }, isActive: true }, include: { product: true } })
+    ? await prisma.variant.findMany({ where: { id: { in: giftRules.flatMap((x) => x.ids) }, isActive: true }, include: { product: true } })
     : [];
+  const pickedGifts = [...new Set((input.giftVariantIds ?? []).filter((x) => typeof x === "string" && x))];
   const inCart = (variantId: string) => baseLines.filter((b) => b.v.id === variantId).reduce((s, b) => s + b.quantity, 0);
 
   const build = (o: Opts) => {
@@ -290,6 +297,8 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     let ruleName: string | null = null;
     let ruleNameEn: string | null = null;
     let gift: Quote["gift"] = null;
+    let giftWorth = 0;
+    let giftNotWithPromo = false;
     let freeItem: Quote["freeItem"] = null;
     if (o.rule) {
       const itemCount = lines.reduce((s, l) => s + l.quantity, 0);
@@ -300,12 +309,18 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
         const d = Math.min(subtotal, r.type === "FIXED" ? r.value : (subtotal * r.value) / 100);
         if (d > ruleDiscount) { ruleDiscount = round(d); ruleName = L(input.lang ?? "en", r.name, r.nameAr); ruleNameEn = r.name; }
       }
-      // free gift: the qualifying rule with the highest requirement wins (one gift per order)
-      const gr = giftRules
-        .filter((r) => subtotal >= r.minAmount && !(r.minItems > 0 && itemCount < r.minItems))
-        .sort((a, b) => b.minAmount - a.minAmount)
-        .map((r) => ({ r, v: giftVariants.find((x) => x.id === r.giftVariantId) }))
-        .find((x) => x.v && x.v.inventory >= inCart(x.v.id) + 1);
+      // free gifts: the offer with the highest requirement wins (one offer per order)
+      const giftOffers = giftRules
+        .filter(({ r }) => subtotal >= r.minAmount && !(r.minItems > 0 && itemCount < r.minItems))
+        .sort((a, b) => b.r.minAmount - a.r.minAmount)
+        .map(({ r, ids }) => ({ r, choices: ids.flatMap((id) => giftVariants.filter((x) => x.id === id && x.inventory >= inCart(id) + 1)) }))
+        .filter((x) => x.choices.length > 0);
+      const promoUsed = !!(o.promo && promo && !(promo.minOrderAmount && round(subtotal - ruleDiscount) < promo.minOrderAmount));
+      const gr = giftOffers.find((x) => x.r.giftWithPromo !== false || !promoUsed);
+      giftNotWithPromo = giftOffers.length > 0 && !gr;
+      const giftLimit = Math.max(1, gr?.r.giftLimit ?? 1);
+      // the offer is worth its most expensive gifts, so what the customer picks never swaps it for another offer
+      const grWorth = gr ? gr.choices.map((x) => x.price).sort((a, b) => b - a).slice(0, giftLimit).reduce((a, b) => a + b, 0) : 0;
       // "buy 2, get 1 free": the cheapest piece already in the cart is free (one per order). The number of products
       // counts the free one too. Bundles have their own price, so they don't count and are never the free piece.
       const own = lines.filter((l) => !l.bundleName);
@@ -313,21 +328,28 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
       const fr = activeRules.find((r) => r.type === "CHEAPEST" && subtotal >= r.minAmount && ownCount >= Math.max(2, r.minItems));
       const cheapest = own.filter((l) => l.unitPrice > 0).sort((a, b) => a.unitPrice - b.unitPrice)[0];
       // never on top of the other order offers: the customer gets whichever is worth more
-      if (fr && cheapest && cheapest.unitPrice > ruleDiscount + (gr?.v?.price ?? 0)) {
+      if (fr && cheapest && cheapest.unitPrice > ruleDiscount + grWorth) {
         const amount = cheapest.unitPrice;
         const freeLine: QuoteLine = { ...cheapest, quantity: 1, unitPrice: 0, freeItemPrice: amount };
         lines.splice(lines.indexOf(cheapest), 1, ...(cheapest.quantity > 1 ? [{ ...cheapest, quantity: cheapest.quantity - 1 }] : []), freeLine);
         subtotal = round(subtotal - amount);
         ruleDiscount = 0; ruleName = null; ruleNameEn = null;
         freeItem = { name: L(input.lang ?? "en", fr.name, fr.nameAr), variantId: cheapest.variantId, productName: cheapest.productName, variantName: cheapest.variantName, amount };
-      } else if (gr && gr.v) {
-        const v = gr.v;
-        lines.push({
-          variantId: v.id, productId: v.productId, productName: v.product.name, variantName: v.name,
-          quantity: 1, listPrice: v.price, unitPrice: 0, shopPrice: 0, costPrice: v.costPrice, inventory: v.inventory,
-          packaging: [], packagingPrice: 0, gift: true,
-        });
-        gift = { name: L(input.lang ?? "en", gr.r.name, gr.r.nameAr), productName: v.product.name, variantName: v.name };
+      } else if (gr) {
+        const options = gr.choices.map((x) => ({
+          variantId: x.id, price: x.price, productName: x.product.name, productNameAr: x.product.nameAr ?? undefined, variantName: x.name, variantNameAr: x.nameAr ?? undefined,
+          image: parseImgs(x.images)[0] || coverImage(x.product.images),
+        }));
+        giftWorth = grWorth;
+        gift = { ruleId: gr.r.id, name: L(input.lang ?? "en", gr.r.name, gr.r.nameAr), limit: giftLimit, auto: options.length <= giftLimit, options };
+        for (const { variantId } of givenGifts(gift, pickedGifts)) {
+          const v = gr.choices.find((x) => x.id === variantId)!;
+          lines.push({
+            variantId: v.id, productId: v.productId, productName: v.product.name, variantName: v.name,
+            quantity: 1, listPrice: v.price, unitPrice: 0, shopPrice: 0, costPrice: v.costPrice, inventory: v.inventory,
+            packaging: [], packagingPrice: 0, gift: true,
+          });
+        }
       }
     }
 
@@ -351,7 +373,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     let shippingRuleName: string | null = null;
     let shippingRuleNameEn: string | null = null;
     if (o.rule && !freeShippingApplied && cityFee > 0) {
-      const itemCount2 = lines.reduce((s, l) => s + l.quantity, 0);
+      const itemCount2 = lines.reduce((s, l) => s + (l.gift ? 0 : l.quantity), 0);
       for (const r of activeRules) {
         if (r.type !== "SHIP_PERCENT" && r.type !== "SHIP_FIXED") continue;
         if (after < r.minAmount || (r.minItems > 0 && itemCount2 < r.minItems)) continue;
@@ -362,9 +384,8 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     const shippingFee = freeShippingApplied ? 0 : round(cityFee - shippingDiscount);
     const total = round(after + shippingFee + packagingTotal);
     // a free gift counts as savings (its normal price) when comparing discounts in "only the best one" mode
-    const giftValue = lines.filter((l) => l.gift).reduce((s, l) => s + l.listPrice * l.quantity, 0);
-    const savings = round(listSubtotal + giftValue + cityFee - total);
-    return { lines, subtotal, packagingTotal, listSubtotal, ruleDiscount, ruleName, ruleNameEn, gift, freeItem, shippingDiscount, shippingRuleName, shippingRuleNameEn, promoDiscount, promoNote, shippingFee, freeShippingApplied, total, savings };
+    const savings = round(listSubtotal + giftWorth + cityFee - total);
+    return { lines, subtotal, packagingTotal, listSubtotal, ruleDiscount, ruleName, ruleNameEn, gift, giftNotWithPromo, freeItem, shippingDiscount, shippingRuleName, shippingRuleNameEn, promoDiscount, promoNote, shippingFee, freeShippingApplied, total, savings };
   };
 
   let opts: Opts;
@@ -396,6 +417,9 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   }
   if (notChosenPromo) promoMessage = tr("checkout.msg.promoBetterDiscount");
   if (promoInvalid && input.strict) throw new QuoteError(promoMessage || tr("checkout.msg.promoInvalid"));
+  // the gifts must be exactly the ones the customer saw: one that sold out, an offer that ended or too many of them = say so
+  const given = r.lines.filter((l) => l.gift).map((l) => l.variantId);
+  if (input.strict && pickedGifts.length > 0 && (pickedGifts.length !== given.length || pickedGifts.some((id) => !given.includes(id)))) throw new QuoteError(tr("checkout.msg.giftChanged"));
 
   const applied: string[] = [];
   const saved = (pred: (l: QuoteLine) => boolean) =>
@@ -405,7 +429,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   if (bundleSavings > 0) applied.push("Bundle savings");
   if (saleSavings > 0) applied.push("Sale prices");
   if (r.ruleDiscount > 0 && r.ruleName) applied.push(r.ruleNameEn || r.ruleName);
-  if (r.gift) applied.push(`Free gift: ${r.gift.productName}`);
+  for (const l of r.lines) if (l.gift) applied.push(`Free gift: ${l.productName}`);
   if (r.freeItem) applied.push(`Free item: ${r.freeItem.productName}`);
   if (r.promoDiscount > 0 && promo) applied.push(`Promo ${promo.code}`);
   if (r.freeShippingApplied) applied.push("Free shipping");
@@ -451,6 +475,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     mode,
     deposit,
     gift: r.gift,
+    giftNotWithPromo: r.giftNotWithPromo,
     freeItem: r.freeItem,
     applied,
   };

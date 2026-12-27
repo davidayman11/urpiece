@@ -83,6 +83,7 @@ export const NON_STYLEABLE_KEYS: string[] = [
   "checkout.msg.emailInvalid",
   "checkout.msg.emailRequired",
   "checkout.msg.governorateRequired",
+  "checkout.msg.giftChanged",
   "checkout.msg.insufficientStock",
   "checkout.msg.invalidCart",
   "checkout.msg.invalidCity",

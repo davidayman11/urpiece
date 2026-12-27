@@ -3,6 +3,8 @@
 import Rays from "@/components/store/Rays";
 import { useState, useEffect } from "react";
 import { useCartStore, toQuoteItems } from "@/lib/store/cart";
+import { givenGifts } from "@/lib/gift-options";
+import { GiftIcon, GiftPicker, giftLabel } from "@/components/store/GiftOffer";
 import { formatPrice } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import type { Quote } from "@/lib/pricing-engine";
@@ -34,15 +36,9 @@ interface SavedAddress {
 
 const STEPS: CheckoutStep[] = ["details", "payment", "confirm"];
 
-const GiftIcon = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" className="inline-block align-[-0.15em] me-1" aria-hidden="true">
-    <path d="M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20M12 7.5C10 4 6.5 4 6.5 5.8S9.5 7.5 12 7.5zM12 7.5c2-3.5 5.5-3.5 5.5-1.7S14.500 7.5 12 7.5z" />
-  </svg>
-);
-
 export default function CheckoutPage() {
   const t = useT();
-  const { items, total, packagingTotal, clearCart } = useCartStore();
+  const { items, gifts, setGifts, total, packagingTotal, clearCart } = useCartStore();
   const router = useRouter();
   const [step, setStep] = useState<CheckoutStep>("details");
   const [paySettings, setPaySettings] = useState<PaymentSettings>({});
@@ -52,6 +48,8 @@ export default function CheckoutPage() {
   const [promoError, setPromoError] = useState("");
   const [appliedCode, setAppliedCode] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
+  const [giftsOpen, setGiftsOpen] = useState(false);
+  const [recheck, setRecheck] = useState(0); // asks for the prices again after an order was refused
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
   const [shotError, setShotError] = useState(false);
   const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
@@ -178,7 +176,7 @@ export default function CheckoutPage() {
       } catch { /* keep the last quote */ }
     }, 200);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [items, appliedCode, form.city, form.governorate]);
+  }, [items, appliedCode, form.city, form.governorate, recheck]);
 
   const cartTotal = quote?.subtotal ?? total();
   const discount = quote?.discount ?? 0;
@@ -205,6 +203,30 @@ export default function CheckoutPage() {
   const freeCartItem = freeItem ? items.find((i) => i.variantId === freeItem.variantId) : undefined;
   const freeItemName = freeCartItem ? itemNames(freeCartItem, lang).product : freeItem?.productName;
 
+  // the free gifts picked in the cart. They can still be chosen or changed here
+  const giftOffer = quote?.gift ?? null;
+  const given = giftOffer ? givenGifts(giftOffer, gifts) : [];
+  const giftRows = giftOffer ? (
+    <>
+      {given.map((g) => (
+        <div key={g.variantId} className="flex justify-between gap-3 text-green-700">
+          <span className="min-w-0"><GiftIcon /> <Txt k="cart.gift.tag" />: {giftLabel(g, lang)}</span>
+          <span className="shrink-0"><Txt k="cart.gift.free" /></span>
+        </div>
+      ))}
+      {!giftOffer.auto && (
+        <div>
+          <button type="button" onClick={() => setGiftsOpen((x) => !x)} aria-expanded={giftsOpen} className={`min-h-11 text-start underline underline-offset-4 ${given.length < giftOffer.limit ? "font-medium text-[var(--rose-ink)]" : "text-[var(--gold-ink)]"}`}>
+            <Txt k={given.length < giftOffer.limit ? "checkout.gift.choose" : "checkout.gift.change"} />
+          </button>
+          {giftsOpen && <GiftPicker compact offer={giftOffer} picked={given.map((g) => g.variantId)} onChange={setGifts} />}
+        </div>
+      )}
+    </>
+  ) : quote?.giftNotWithPromo ? (
+    <p className="text-[var(--dark-muted)]"><Txt k="checkout.gift.notWithPromo" /></p>
+  ) : null;
+
   const applyPromo = () => {
     const code = promoInput.trim().toUpperCase();
     if (!code) return;
@@ -225,6 +247,7 @@ export default function CheckoutPage() {
       if (customerNote.trim()) fd.append("customerNote", customerNote.trim());
       photos.forEach((p) => fd.append("photos", p.file));
       if (quote?.promoCode) fd.append("promoCode", quote.promoCode);
+      given.forEach((g) => fd.append("gift", g.variantId));
       fd.append("saveAddress", saveAddress && selectedAddr === "new" ? "1" : "0");
       fd.append("paymentOption", usingDeposit ? "deposit" : "full");
 
@@ -240,6 +263,7 @@ export default function CheckoutPage() {
       );
     } catch (e) {
       alert(e instanceof Error ? e.message : t("checkout.err.orderFailed"));
+      setRecheck((n) => n + 1);
     } finally {
       setLoading(false);
     }
@@ -599,7 +623,8 @@ export default function CheckoutPage() {
                 )}
                 {promoData && (
                   <p className="text-[0.88rem] text-green-700">
-                    <Txt k="checkout.promo.applied" vars={{ amount: formatPrice(promoData.discount) }} />
+                    <Txt k="checkout.promo.applied" vars={{ amount: formatPrice(promoData.discount) }} />{" "}
+                    <button type="button" onClick={() => { setAppliedCode(""); setPromoInput(""); }} className="underline underline-offset-4 text-[var(--dark-muted)]"><Txt k="checkout.promo.remove" /></button>
                   </p>
                 )}
 
@@ -785,12 +810,7 @@ export default function CheckoutPage() {
                       <span className="shrink-0">−{formatPrice(freeItem.amount)}</span>
                     </div>
                   )}
-                  {quote?.gift && (
-                    <div className="flex justify-between text-sm text-green-700">
-                      <span><GiftIcon /> {quote.gift.name}: {quote.gift.productName}{quote.gift.variantName && quote.gift.variantName !== "Default" ? ` (${quote.gift.variantName})` : ""}</span>
-                      <span>{lang === "ar" ? "مجاناً" : "FREE"}</span>
-                    </div>
-                  )}
+                  <div className="text-sm space-y-3 empty:hidden">{giftRows}</div>
                   {promoData && (
                     <div className="flex justify-between text-sm text-green-700">
                       <span><Txt k="checkout.confirm.promo" vars={{ code: promoData.code }} /></span>
@@ -875,12 +895,7 @@ export default function CheckoutPage() {
                   <span className="shrink-0">−{formatPrice(freeItem.amount)}</span>
                 </div>
               )}
-              {quote?.gift && (
-                <div className="flex justify-between text-green-700">
-                  <span className="truncate mr-2"><GiftIcon /> {quote.gift.productName}</span>
-                  <span className="shrink-0">{lang === "ar" ? "مجاناً" : "FREE"}</span>
-                </div>
-              )}
+              {giftRows}
               {promoData && (
                 <div className="flex justify-between text-green-700">
                   <span><Txt k="checkout.confirm.promo" vars={{ code: promoData.code }} /></span>

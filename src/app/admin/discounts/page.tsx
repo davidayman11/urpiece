@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { coverImage, parseImgs } from "@/lib/product-images";
 import AdminLayout from "@/components/admin/AdminLayout";
 import DiscountsClient from "@/components/admin/DiscountsClient";
 
@@ -17,13 +18,14 @@ export default async function DiscountsPage() {
     prisma.discountRule.findMany({ orderBy: { minAmount: "asc" } }),
     prisma.promoCode.count({ where: { isActive: true } }),
     prisma.product.count({ where: { salePercent: { gt: 0 } } }),
-    prisma.variant.findMany({ where: { isActive: true, product: { isActive: true } }, include: { product: { select: { name: true } } }, orderBy: { product: { name: "asc" } } }),
+    prisma.variant.findMany({ where: { isActive: true, product: { isActive: true } }, include: { product: { select: { name: true, images: true } } }, orderBy: { product: { name: "asc" } } }),
   ]);
   const giftOptions = giftVariants.map((v) => ({
     id: v.id,
     label: `${v.product.name}${v.name && v.name !== "Default" ? ` — ${v.name}` : ""}`,
     stock: v.inventory,
     price: v.price,
+    image: parseImgs(v.images)[0] || coverImage(v.product.images),
   }));
   return (
     <AdminLayout>

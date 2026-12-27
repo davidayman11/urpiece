@@ -374,8 +374,12 @@ model DiscountRule {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   nameAr    String?
-  /// type GIFT: the variant given free when the order qualifies
+  /// type GIFT: the variants that can be given free, separated by commas
   giftVariantId String?
+  /// type GIFT: how many of them the customer can choose
+  giftLimit     Int       @default(1)
+  /// type GIFT: can the order use a promo code as well
+  giftWithPromo Boolean   @default(true)
 }
 
 model Governorate {

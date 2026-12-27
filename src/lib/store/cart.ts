@@ -35,6 +35,9 @@ export const toQuoteItems = (items: CartItem[]) =>
 
 interface CartStore {
   items: CartItem[];
+  /** the free gifts the customer picked (variant ids). They are not items: no price, no quantity */
+  gifts: string[];
+  setGifts: (variantIds: string[]) => void;
   addItem: (item: Omit<CartItem, "id">) => void;
   removeItem: (id: string) => void;
   updateQty: (id: string, qty: number) => void;
@@ -49,6 +52,8 @@ export const useCartStore = create<CartStore>()(
   persist(
     (set, get) => ({
       items: [],
+      gifts: [],
+      setGifts: (gifts) => set({ gifts }),
 
       addItem: (item) => {
         set((state) => {
@@ -84,13 +89,14 @@ export const useCartStore = create<CartStore>()(
               : state.items.map((i) => (i.id === id ? { ...i, quantity: qty } : i)),
         })),
 
-      setPrices: (prices) =>
-        set((state) => {
-          const stale = (i: CartItem) => !i.bundleId && prices[i.variantId] !== undefined && prices[i.variantId] !== i.price;
-          return state.items.some(stale) ? { items: state.items.map((i) => (stale(i) ? { ...i, price: prices[i.variantId] } : i)) } : state;
-        }),
+      setPrices: (prices) => {
+        const { items } = get();
+        const stale = (i: CartItem) => !i.bundleId && prices[i.variantId] !== undefined && prices[i.variantId] !== i.price;
+        // every set() saves the whole cart: only do it for a real change, or an old tab overwrites what was added in another one
+        if (items.some(stale)) set({ items: items.map((i) => (stale(i) ? { ...i, price: prices[i.variantId] } : i)) });
+      },
 
-      clearCart: () => set({ items: [] }),
+      clearCart: () => set({ items: [], gifts: [] }),
 
       total: () => get().items.reduce((sum, i) => sum + i.price * i.quantity, 0),
       packagingTotal: () => get().items.reduce((sum, i) => sum + (i.packagingPrice || 0) * i.quantity, 0),

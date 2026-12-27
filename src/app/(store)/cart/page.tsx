@@ -4,18 +4,20 @@ import { useEffect, useState } from "react";
 import { useCartStore, toQuoteItems } from "@/lib/store/cart";
 import type { Quote } from "@/lib/pricing-engine";
 import { formatPrice } from "@/lib/utils";
+import { givenGifts } from "@/lib/gift-options";
+import { GiftPicker, GiftProgress, giftLabel } from "@/components/store/GiftOffer";
 import Rays from "@/components/store/Rays";
 import Image from "next/image";
 import Link from "next/link";
-import { itemNames } from "@/lib/localize";
+import { itemNames, L } from "@/lib/localize";
 import { Txt, useLang, useT } from "@/components/store/TextsProvider";
 
 export default function CartPage() {
-  const { items, removeItem, updateQty, setPrices, clearCart, total, packagingTotal } = useCartStore();
+  const { items, gifts, setGifts, removeItem, updateQty, setPrices, clearCart, total, packagingTotal } = useCartStore();
   const t = useT();
   const lang = useLang();
   const [freeMin, setFreeMin] = useState(0);
-  const [hints, setHints] = useState<{ minItems: number; minAmount: number; type: string; value: number; giftName?: string | null; giftNameAr?: string | null }[]>([]);
+  const [hints, setHints] = useState<{ id: string; minItems: number; minAmount: number; type: string; value: number; name?: string; nameAr?: string | null; giftLimit?: number; giftCount?: number; giftName?: string | null; giftNameAr?: string | null }[]>([]);
   useEffect(() => {
     fetch("/api/settings/payment")
       .then((r) => r.json())
@@ -27,8 +29,10 @@ export default function CartPage() {
       .catch(() => {});
   }, []);
 
-  // the server knows today's prices, and which piece is free with "cheapest item free" (or that another offer is worth more)
-  const [freeItem, setFreeItem] = useState<Quote["freeItem"]>(null);
+  // the server knows today's prices, which piece is free with "cheapest item free", and which gifts can be picked
+  const [offer, setOffer] = useState<Pick<Quote, "freeItem" | "gift"> | null>(null);
+  const [checked, setChecked] = useState<typeof items | null>(null); // the cart that answer was for
+  const freeItem = offer?.freeItem ?? null;
   useEffect(() => {
     if (items.length === 0) return;
     let cancelled = false;
@@ -37,13 +41,18 @@ export default function CartPage() {
         .then((r) => (r.ok ? r.json() : null))
         .then((q: Quote | null) => {
           if (cancelled) return;
-          setFreeItem(q?.freeItem ?? null);
+          setOffer(q);
+          setChecked(items);
+          // gifts leave the cart by themselves when it no longer qualifies, or when they sell out
+          const { gifts: had } = useCartStore.getState();
+          const keep = q?.gift ? givenGifts({ ...q.gift, auto: false }, had).map((g) => g.variantId) : [];
+          if (q && keep.length !== had.length) setGifts(keep);
           if (q) setPrices(Object.fromEntries(q.lines.filter((l) => !l.bundleName && !l.gift).map((l) => [l.variantId, l.shopPrice])));
         })
-        .catch(() => { if (!cancelled) setFreeItem(null); });
+        .catch(() => { if (!cancelled) { setOffer(null); setChecked(items); } });
     }, 200);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [items, setPrices]);
+  }, [items, setPrices, setGifts]);
 
   // the cart is kept in this browser, so it is only known once the page is running
   const [ready, setReady] = useState(false);
@@ -84,21 +93,32 @@ export default function CartPage() {
   const freeRow = freeItem && goals.some((r) => r.type === "CHEAPEST" && reached(r)) ? items.find((i) => !i.bundleId && i.variantId === freeItem.variantId) : undefined;
   const freeAmount = freeRow && freeItem ? freeItem.amount : 0;
   const payTotal = cartTotal - freeAmount;
+  // the free gift offer this cart reached (only while it still qualifies), and the gifts the customer gets from it
+  const giftGoal = goals.find((r) => r.type === "GIFT" && r.id === offer?.gift?.ruleId && reached(r));
+  const giftOffer = giftGoal ? offer?.gift ?? null : null;
+  const given = giftOffer ? givenGifts(giftOffer, gifts) : [];
+  // not there yet: the closest gift offer has its own progress bar under the items
+  // (just reached: the bar stays, full, until the gifts are there)
+  const arriving = checked !== items ? goals.find((r) => r.type === "GIFT" && reached(r) && (r.giftCount ?? 1) > (r.giftLimit ?? 1)) : undefined;
+  const barGoal = giftOffer ? undefined : arriving ?? goals.filter((r) => r.type === "GIFT" && !reached(r)).sort((a, b) => a.minAmount - b.minAmount)[0];
+  const barDone = barGoal ? Math.min(barGoal.minAmount > 0 ? cartTotal / barGoal.minAmount : 1, barGoal.minItems > 0 ? itemCount / barGoal.minItems : 1, 1) : 0;
   const goalMsg = (r: (typeof hints)[number], done: boolean) => {
-    const gift = (lang === "ar" ? r.giftNameAr : null) || r.giftName || "";
+    const n = r.giftLimit ?? 1;
+    const oneGift = (r.giftCount ?? 1) === 1;
+    const giftName = done ? given.map((g) => itemNames(g, lang).product).join(lang === "ar" ? "، " : ", ") : (lang === "ar" ? r.giftNameAr : null) || r.giftName || "";
     const off = r.type === "SHIP_FIXED" || r.type === "FIXED" ? formatPrice(r.value) : `${r.value}%`;
     if (r.type === "CHEAPEST") {
       return done ? <Txt k="cart.summary.cheapestUnlocked" vars={{ product: freeRow ? itemNames(freeRow, lang).product : "" }} />
         : <Txt k="cart.summary.addMoreForCheapest" vars={{ need: need(r) }} />;
     }
-    const key = r.type === "GIFT" ? (done ? "cart.summary.giftUnlocked" : "cart.summary.addMoreForGift")
+    const key = r.type === "GIFT" ? (done ? "cart.summary.giftUnlocked" : oneGift ? "cart.summary.addMoreForGift" : n > 1 ? "cart.gift.addMoreMany" : "cart.gift.addMoreOne")
       : r.type === "SHIP_PERCENT" || r.type === "SHIP_FIXED" ? (done ? "cart.summary.shipDiscountUnlocked" : "cart.summary.addMoreForShipDiscount")
       : done ? "cart.summary.discountUnlocked" : "cart.summary.addMoreForAmountDiscount";
-    return <Txt k={key} vars={{ need: need(r), product: gift, discount: off }} />;
+    return <Txt k={key} vars={{ need: need(r), product: giftName, discount: off, n }} />;
   };
-  const nextGoal = goals.filter((r) => !reached(r)).sort((a, b) => (a.minAmount - cartTotal) - (b.minAmount - cartTotal))[0];
+  const nextGoal = goals.filter((r) => !reached(r) && r !== barGoal).sort((a, b) => (a.minAmount - cartTotal) - (b.minAmount - cartTotal))[0];
   // the free piece replaces the other order offers (the customer gets whichever is worth more), except the ones on shipping
-  const doneGoals = goals.filter((r) => reached(r) && (r.type === "CHEAPEST" ? !!freeRow : !freeRow || r.type.startsWith("SHIP_")));
+  const doneGoals = goals.filter((r) => reached(r) && (r.type === "CHEAPEST" ? !!freeRow : r.type === "GIFT" ? r === giftGoal && !!giftOffer?.auto : !freeRow || r.type.startsWith("SHIP_")));
   const unlocked = plain.filter((r) => itemCount >= r.minItems && cartTotal >= r.minAmount).sort((a, b) => (b.type === "FIXED" ? b.value : (cartTotal * b.value) / 100) - (a.type === "FIXED" ? a.value : (cartTotal * a.value) / 100))[0];
   const nextHint = plain.find((r) => itemCount < r.minItems);
   const showUnlocked = !!unlocked && !freeRow;
@@ -119,6 +139,7 @@ export default function CartPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-12 lg:gap-20 items-start">
+          <div className="min-w-0">
           <ul className="space-y-7">
             {items.map((item) => {
               const n = itemNames(item, lang);
@@ -157,6 +178,9 @@ export default function CartPage() {
               );
             })}
           </ul>
+          {barGoal && <GiftProgress title={L(lang, barGoal.name ?? "", barGoal.nameAr)} done={barDone}>{barGoal === arriving ? <Txt k={(barGoal.giftLimit ?? 1) > 1 ? "cart.gift.unlockedMany" : "cart.gift.unlockedOne"} vars={{ n: barGoal.giftLimit ?? 1 }} /> : goalMsg(barGoal, false)}</GiftProgress>}
+          {giftOffer && !giftOffer.auto && <GiftPicker offer={giftOffer} picked={given.map((g) => g.variantId)} onChange={setGifts} />}
+          </div>
 
           <section className="lg:sticky lg:top-[calc(60px+var(--announce-h,0px)+1.5rem)]" aria-label={t("cart.summary.title")}>
             <div className={`cart-sun ${free ? "is-full" : ""}`}>
@@ -174,6 +198,20 @@ export default function CartPage() {
 
             <Link href="/checkout" className="btn btn-rays w-full mt-9"><Txt k="cart.summary.checkoutButton" /></Link>
 
+            {given.length > 0 && (
+              <ul className="mt-7 space-y-3">
+                {given.map((g) => (
+                  <li key={g.variantId} className="flex items-center gap-3 text-base">
+                    <span className="relative w-12 h-[3.75rem] shrink-0 bg-[var(--cream-dark)] overflow-hidden">{g.image && <Image src={g.image} alt="" fill sizes="48px" className="object-cover" />}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block leading-tight text-[var(--dark)]">{giftLabel(g, lang)}</span>
+                      <span className="gift-tag"><Txt k="cart.gift.tag" /></span>
+                    </span>
+                    <span className="text-end tabular-nums shrink-0"><s className="block text-[0.9rem] text-[var(--muted-ink)]">{formatPrice(g.price)}</s><span className="text-green-800">{formatPrice(0)}</span></span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <dl className="mt-7 space-y-2 text-base text-[var(--dark-muted)]">
               <div className="flex justify-between"><dt><Txt k="cart.summary.subtotal" /></dt><dd className="tabular-nums text-[var(--dark)]">{formatPrice(cartTotal)}</dd></div>
               {freeAmount > 0 && <div className="flex justify-between text-green-800"><dt><Txt k="cart.summary.freeItem" /></dt><dd className="tabular-nums">−{formatPrice(freeAmount)}</dd></div>}

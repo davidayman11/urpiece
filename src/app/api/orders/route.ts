@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
     // Every price, discount and the shipping fee are computed on the server
     let rawItems: { variantId: string; quantity: number; packagingId?: string; bundleId?: string; selections?: Record<string, string> }[] = [];
     try { rawItems = JSON.parse(itemsJson); } catch { return bad(t("checkout.msg.invalidCart")); }
-    const quote = await quoteOrder({ items: rawItems, promoCode, city, governorate, strict: true, signedIn: !!account, lang: await getLang() }, t);
+    const quote = await quoteOrder({ items: rawItems, promoCode, city, governorate, giftVariantIds: fd.getAll("gift").map(String), strict: true, signedIn: !!account, lang: await getLang() }, t);
     // Stock is checked per variant across ALL lines (a bundle and a normal purchase can share a variant)
     const wanted = new Map<string, { qty: number; stock: number; name: string }>();
     for (const l of quote.lines) {
