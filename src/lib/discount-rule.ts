@@ -1,9 +1,11 @@
 export function parseRule(b: Record<string, unknown>) {
   const name = String(b.name || "").trim();
   const isGift = b.type === "GIFT";
-  const type = isGift ? "GIFT" : ["FIXED", "SHIP_PERCENT", "SHIP_FIXED"].includes(String(b.type)) ? String(b.type) : "PERCENT";
+  // the cheapest piece in the customer's cart is free ("buy 2, get 1 free")
+  const isCheapest = b.type === "CHEAPEST";
+  const type = isGift ? "GIFT" : ["FIXED", "SHIP_PERCENT", "SHIP_FIXED", "CHEAPEST"].includes(String(b.type)) ? String(b.type) : "PERCENT";
   const isShip = type === "SHIP_PERCENT" || type === "SHIP_FIXED";
-  const value = isGift ? 0 : Number(b.value);
+  const value = isGift || isCheapest ? 0 : Number(b.value);
   const minAmount = Math.max(0, Number(b.minAmount) || 0);
   const minItems = Math.max(0, Math.floor(Number(b.minItems) || 0));
   const giftVariantId = isGift ? String(b.giftVariantId || "").trim() : "";
@@ -11,6 +13,8 @@ export function parseRule(b: Record<string, unknown>) {
   if (isGift) {
     if (!giftVariantId) return { error: "Choose which product is given free" };
     if (minAmount <= 0 && minItems <= 0) return { error: "Set the order total (or number of products) needed to get the free gift" };
+  } else if (isCheapest) {
+    if (minItems < 2) return { error: "Set the number of products in the cart (2 or more). For \"buy 2, get 1 free\" write 3: the free one counts too." };
   } else {
     if (!Number.isFinite(value) || value <= 0) return { error: "Enter a discount value" };
     if (isShip && minAmount <= 0 && minItems <= 0) return { error: "Set the order total (or number of products) needed for the shipping discount" };

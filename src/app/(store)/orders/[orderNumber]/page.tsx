@@ -14,6 +14,7 @@ import { L } from "@/lib/localize";
 import { fmtDate } from "@/lib/format-date";
 import CopyButton from "@/components/store/CopyButton";
 import { orderItemImage } from "@/lib/product-images";
+import { FREE_LINE } from "@/lib/free-item";
 
 import { Txt } from "@/components/store/TextsProvider";
 export const dynamic = "force-dynamic";
@@ -142,7 +143,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                           {L(lang, item.productName, item.product?.nameAr)}
                         </Link>
                         {item.variantName && <p className="text-[0.88rem] text-[var(--muted-ink)] mt-0.5">{L(lang, item.variantName, item.variant?.nameAr)}</p>}
-                        {item.bundleName && <p className="text-sm text-[var(--gold-ink)] mt-0.5"><Txt k="orders.detail.bundle" vars={{ name: item.bundleName }} /></p>}
+                        {item.bundleName && <p className="text-sm text-[var(--gold-ink)] mt-0.5">{item.bundleName === FREE_LINE ? <Txt k="orders.detail.freeItem" /> : <Txt k="orders.detail.bundle" vars={{ name: item.bundleName }} />}</p>}
                         {item.packagingName && <p className="text-[0.88rem] text-[var(--muted-ink)] mt-0.5"><Txt k="orders.detail.packaging" />: {item.packagingName}</p>}
                         <p className="text-[0.88rem] text-[var(--muted-ink)] mt-1">
                           {formatPrice(item.price)} × {item.quantity}

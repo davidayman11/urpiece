@@ -11,6 +11,7 @@ import { loadShipping } from "@/lib/shipping";
 import { getT } from "@/lib/texts/server";
 import { getLang } from "@/lib/lang-server";
 import { pushToAdmins } from "@/lib/push";
+import { FREE_LINE } from "@/lib/free-item";
 
 export async function POST(req: NextRequest) {
   const t = await getT();
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
       price: l.unitPrice,
       costPrice: l.costPrice,
       quantity: l.quantity,
-      bundleName: l.gift ? "Free gift" : l.bundleName || null,
+      bundleName: l.gift || l.freeItemPrice ? FREE_LINE : l.bundleName || null,
       packagingName: l.packagingNameEn || null,
       packagingPrice: l.packagingPrice || 0,
     }));

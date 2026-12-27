@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useCartStore } from "@/lib/store/cart";
+import { useCartStore, toQuoteItems } from "@/lib/store/cart";
+import type { Quote } from "@/lib/pricing-engine";
 import { formatPrice } from "@/lib/utils";
 import Rays from "@/components/store/Rays";
 import Image from "next/image";
@@ -25,6 +26,21 @@ export default function CartPage() {
       .then((d) => setHints(Array.isArray(d.rules) ? d.rules : []))
       .catch(() => {});
   }, []);
+
+  // "cheapest item free": the server says which piece is free (or that another offer is worth more)
+  const hasFreeItemOffer = hints.some((r) => r.type === "CHEAPEST");
+  const [freeItem, setFreeItem] = useState<Quote["freeItem"]>(null);
+  useEffect(() => {
+    if (!hasFreeItemOffer || items.length === 0) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      fetch("/api/checkout/quote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: toQuoteItems(items) }) })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((q: Quote | null) => { if (!cancelled) setFreeItem(q?.freeItem ?? null); })
+        .catch(() => { if (!cancelled) setFreeItem(null); });
+    }, 200);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [items, hasFreeItemOffer]);
 
   // the cart is kept in this browser, so it is only known once the page is running
   const [ready, setReady] = useState(false);
@@ -51,30 +67,43 @@ export default function CartPage() {
   // amount-only discounts) get a "spend X more" message below
   const plain = hints.filter((r) => (r.type === "PERCENT" || r.type === "FIXED") && r.minItems > 0);
   const goals = hints.filter((r) => !((r.type === "PERCENT" || r.type === "FIXED") && r.minItems > 0));
-  const need = (r: { minAmount: number; minItems: number }) => {
+  // bundles have their own price: they don't count for "cheapest item free"
+  const ownCount = items.reduce((n, i) => n + (i.bundleId ? 0 : i.quantity), 0);
+  const missing = (r: { type: string; minItems: number }) => r.minItems - (r.type === "CHEAPEST" ? ownCount : itemCount);
+  const need = (r: { type: string; minAmount: number; minItems: number }) => {
     const parts: string[] = [];
     if (cartTotal < r.minAmount) parts.push(formatPrice(r.minAmount - cartTotal));
-    if (itemCount < r.minItems) parts.push(`${r.minItems - itemCount} ${t("cart.summary.productsWord")}`);
+    if (missing(r) > 0) parts.push(`${missing(r)} ${t(missing(r) === 1 ? "cart.summary.productWord" : "cart.summary.productsWord")}`);
     return parts.join(" + ");
   };
-  const reached = (r: { minAmount: number; minItems: number }) => cartTotal >= r.minAmount && itemCount >= r.minItems;
+  const reached = (r: { type: string; minAmount: number; minItems: number }) => cartTotal >= r.minAmount && missing(r) <= 0;
+  // the piece that is free right now (only while the cart still qualifies)
+  const freeRow = freeItem && goals.some((r) => r.type === "CHEAPEST" && reached(r)) ? items.find((i) => !i.bundleId && i.variantId === freeItem.variantId) : undefined;
+  const freeAmount = freeRow && freeItem ? freeItem.amount : 0;
+  const payTotal = cartTotal - freeAmount;
   const goalMsg = (r: (typeof hints)[number], done: boolean) => {
     const gift = (lang === "ar" ? r.giftNameAr : null) || r.giftName || "";
     const off = r.type === "SHIP_FIXED" || r.type === "FIXED" ? formatPrice(r.value) : `${r.value}%`;
+    if (r.type === "CHEAPEST") {
+      return done ? <Txt k="cart.summary.cheapestUnlocked" vars={{ product: freeRow ? itemNames(freeRow, lang).product : "" }} />
+        : <Txt k="cart.summary.addMoreForCheapest" vars={{ need: need(r) }} />;
+    }
     const key = r.type === "GIFT" ? (done ? "cart.summary.giftUnlocked" : "cart.summary.addMoreForGift")
       : r.type === "SHIP_PERCENT" || r.type === "SHIP_FIXED" ? (done ? "cart.summary.shipDiscountUnlocked" : "cart.summary.addMoreForShipDiscount")
       : done ? "cart.summary.discountUnlocked" : "cart.summary.addMoreForAmountDiscount";
     return <Txt k={key} vars={{ need: need(r), product: gift, discount: off }} />;
   };
   const nextGoal = goals.filter((r) => !reached(r)).sort((a, b) => (a.minAmount - cartTotal) - (b.minAmount - cartTotal))[0];
-  const doneGoals = goals.filter(reached);
+  // the free piece replaces the other order offers (the customer gets whichever is worth more), except the ones on shipping
+  const doneGoals = goals.filter((r) => reached(r) && (r.type === "CHEAPEST" ? !!freeRow : !freeRow || r.type.startsWith("SHIP_")));
   const unlocked = plain.filter((r) => itemCount >= r.minItems && cartTotal >= r.minAmount).sort((a, b) => (b.type === "FIXED" ? b.value : (cartTotal * b.value) / 100) - (a.type === "FIXED" ? a.value : (cartTotal * a.value) / 100))[0];
   const nextHint = plain.find((r) => itemCount < r.minItems);
+  const showUnlocked = !!unlocked && !freeRow;
   const packTotal = packagingTotal();
 
   // twelve rays round the total: each one is a twelfth of the way to free shipping
-  const free = freeMin > 0 && cartTotal >= freeMin;
-  const lit = freeMin > 0 ? Math.min(12, Math.floor((cartTotal / freeMin) * 12)) : Math.min(12, itemCount);
+  const free = freeMin > 0 && payTotal >= freeMin;
+  const lit = freeMin > 0 ? Math.min(12, Math.floor((payTotal / freeMin) * 12)) : Math.min(12, itemCount);
 
   return (
     <div data-font-area="cart" className="min-h-screen pt-[60px] pb-20 md:pb-28">
@@ -105,6 +134,7 @@ export default function CartPage() {
                       {n.variant}
                     </p>
                     {item.quantity > 1 && <p className="text-[0.95rem] text-[var(--muted-ink)] tabular-nums">{formatPrice(item.price)}</p>}
+                    {item.id === freeRow?.id && <p className="text-[0.95rem] text-green-800"><Txt k={item.quantity > 1 ? "cart.item.freeOne" : "cart.item.free"} /></p>}
                     {item.packagingName && (
                       <p className="text-[0.95rem] text-[var(--muted-ink)]">
                         <Txt k="cart.summary.packaging" />: {lang === "ar" && item.packagingNameAr ? item.packagingNameAr : item.packagingName}
@@ -130,12 +160,12 @@ export default function CartPage() {
               <Rays count={12} lit={lit} full place="center" grow="load" inner={0.72} reach={0.3} />
               <div>
                 <p className="eyebrow"><Txt k="cart.summary.total" /></p>
-                <p className="cart-total font-serif tabular-nums">{formatPrice(cartTotal + packTotal)}</p>
+                <p className="cart-total font-serif tabular-nums">{formatPrice(payTotal + packTotal)}</p>
               </div>
             </div>
             {freeMin > 0 && (
               <p className={`text-center text-[1.05rem] text-balance ${free ? "text-[var(--rose-ink)] font-medium" : "text-[var(--dark-muted)]"}`}>
-                {free ? <Txt k="cart.summary.freeUnlocked" /> : <Txt k="cart.summary.addMoreForFree" vars={{ amount: formatPrice(freeMin - cartTotal) }} />}
+                {free ? <Txt k="cart.summary.freeUnlocked" /> : <Txt k="cart.summary.addMoreForFree" vars={{ amount: formatPrice(freeMin - payTotal) }} />}
               </p>
             )}
 
@@ -143,11 +173,12 @@ export default function CartPage() {
 
             <dl className="mt-7 space-y-2 text-base text-[var(--dark-muted)]">
               <div className="flex justify-between"><dt><Txt k="cart.summary.subtotal" /></dt><dd className="tabular-nums text-[var(--dark)]">{formatPrice(cartTotal)}</dd></div>
+              {freeAmount > 0 && <div className="flex justify-between text-green-800"><dt><Txt k="cart.summary.freeItem" /></dt><dd className="tabular-nums">−{formatPrice(freeAmount)}</dd></div>}
               {packTotal > 0 && <div className="flex justify-between"><dt><Txt k="cart.summary.packaging" /></dt><dd className="tabular-nums text-[var(--dark)]">{formatPrice(packTotal)}</dd></div>}
               <div className="flex justify-between gap-4"><dt><Txt k="cart.summary.shipping" /></dt><dd className="text-end">{free ? <Txt k="cart.summary.free" /> : <Txt k="cart.summary.calculatedAtCheckout" />}</dd></div>
             </dl>
             <div className="mt-5 space-y-1.5 text-base">
-              {(unlocked || nextHint) && (
+              {(showUnlocked || nextHint) && (
                 <p className={nextHint ? "text-[var(--gold-ink)]" : "text-green-800"}>
                   {nextHint
                     ? <Txt k="cart.summary.addMoreForDiscount" vars={{ n: nextHint.minItems - itemCount, discount: off(nextHint) }} />

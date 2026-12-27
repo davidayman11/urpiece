@@ -25,6 +25,14 @@ export interface CartItem {
   packagingPrice?: number;
 }
 
+/** The cart as the price check (/api/checkout/quote) expects it */
+export const toQuoteItems = (items: CartItem[]) =>
+  items.map((i) =>
+    i.bundleId
+      ? { bundleId: i.bundleId, selections: i.selections, quantity: i.quantity }
+      : { variantId: i.variantId, quantity: i.quantity, packagingIds: i.packagingIds ?? (i.packagingId ? [i.packagingId] : []) }
+  );
+
 interface CartStore {
   items: CartItem[];
   addItem: (item: Omit<CartItem, "id">) => void;

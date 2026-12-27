@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { formatPrice, parseJson } from "@/lib/utils";
+import { FREE_LINE } from "@/lib/free-item";
 import { formatAddress } from "@/lib/checkout-fields";
 import { format } from "date-fns";
 import Link from "next/link";
@@ -200,7 +201,7 @@ export default function OrderDetailAdmin({ order: initial }: { order: Order }) {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-800">{item.productName}</p>
                     {item.variantName && <p className="text-xs text-gray-500">{item.variantName}</p>}
-                    {item.bundleName && <p className="text-[11px] text-[#A8975E]">🎁 Part of bundle: {item.bundleName}</p>}
+                    {item.bundleName && <p className="text-[11px] text-[#A8975E]">{item.bundleName === FREE_LINE ? "🎁 Free item" : `🎁 Part of bundle: ${item.bundleName}`}</p>}
                     {item.packagingName && <p className="text-[11px] text-[#A8975E] font-medium">📦 Packaging: {item.packagingName}{(item.packagingPrice || 0) > 0 ? ` (+${formatPrice(item.packagingPrice || 0)} each)` : " (free)"}</p>}
                     <p className="text-xs text-gray-400 mt-1">Qty: {item.quantity}</p>
                   </div>

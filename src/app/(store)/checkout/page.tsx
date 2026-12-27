@@ -2,7 +2,7 @@
 
 import Rays from "@/components/store/Rays";
 import { useState, useEffect } from "react";
-import { useCartStore } from "@/lib/store/cart";
+import { useCartStore, toQuoteItems } from "@/lib/store/cart";
 import { formatPrice } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import type { Quote } from "@/lib/pricing-engine";
@@ -165,11 +165,7 @@ export default function CheckoutPage() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            items: items.map((i) =>
-              i.bundleId
-                ? { bundleId: i.bundleId, selections: i.selections, quantity: i.quantity }
-                : { variantId: i.variantId, quantity: i.quantity, packagingIds: i.packagingIds ?? (i.packagingId ? [i.packagingId] : []) }
-            ),
+            items: toQuoteItems(items),
             promoCode: appliedCode,
             city: form.city,
             governorate: form.governorate,
@@ -192,14 +188,22 @@ export default function CheckoutPage() {
   const freeShippingApplied = !!quote?.freeShippingApplied;
   const cityFee = adminDriven ? govPrice(form.governorate) : shipping.zones.find((z) => z.city === form.city)?.price ?? 0;
   const shippingFee = quote?.shippingFee ?? 0;
+  // the shipping fee is only known once the area is chosen: until then, a big enough order already counts as reached
+  const freeReached = freeShippingApplied || (afterDiscount >= freeMin && shippingFee === 0);
   const finalTotal = quote?.total ?? cartTotal + packagingTotal();
   // Deposit: pay part now, the rest on delivery (rules are set in the admin)
   const dep = quote?.deposit;
   const usingDeposit = !!dep?.enabled && (payOption === "deposit" || !dep.allowFull);
   const payNow = usingDeposit && dep ? dep.amount : finalTotal;
   const dueOnDelivery = usingDeposit && dep ? dep.balance : 0;
-  const unit = (i: { variantId: string; price: number }) =>
-    quote?.lines.find((l) => l.variantId === i.variantId)?.unitPrice ?? i.price;
+  // the free piece is listed at its usual price: it is taken off in its own line below the items
+  const unit = (i: { variantId: string; price: number }) => {
+    const l = quote?.lines.find((x) => x.variantId === i.variantId && !x.bundleName && !x.gift);
+    return l ? l.freeItemPrice ?? l.unitPrice : i.price;
+  };
+  const freeItem = quote?.freeItem ?? null;
+  const freeCartItem = freeItem ? items.find((i) => i.variantId === freeItem.variantId) : undefined;
+  const freeItemName = freeCartItem ? itemNames(freeCartItem, lang).product : freeItem?.productName;
 
   const applyPromo = () => {
     const code = promoInput.trim().toUpperCase();
@@ -576,11 +580,11 @@ export default function CheckoutPage() {
                     placeholder={t("checkout.promo.placeholder")}
                     value={promoInput}
                     onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                    className="flex-1 border border-[#CFC4A6] bg-white px-4 py-3 text-sm text-[#1C1711] placeholder:text-[#A59C88] outline-none hover:border-[#B8AB85] focus:border-[#A8975E] focus:ring-2 focus:ring-[#A8975E]/20 transition-all"
+                    className="flex-1 min-w-0 border border-[#CFC4A6] bg-white px-4 py-3 text-sm text-[#1C1711] placeholder:text-[#A59C88] outline-none hover:border-[#B8AB85] focus:border-[#A8975E] focus:ring-2 focus:ring-[#A8975E]/20 transition-all"
                   />
                   <button
                     onClick={applyPromo}
-                    className="btn"
+                    className="btn shrink-0"
                   >
                     <Txt k="checkout.promo.apply" />
                   </button>
@@ -775,6 +779,12 @@ export default function CheckoutPage() {
                       <span>−{formatPrice(quote.shippingDiscount)}</span>
                     </div>
                   )}
+                  {freeItem && (
+                    <div className="flex justify-between gap-3 text-sm text-green-700">
+                      <span><GiftIcon /> {freeItem.name}: {freeItemName}</span>
+                      <span className="shrink-0">−{formatPrice(freeItem.amount)}</span>
+                    </div>
+                  )}
                   {quote?.gift && (
                     <div className="flex justify-between text-sm text-green-700">
                       <span><GiftIcon /> {quote.gift.name}: {quote.gift.productName}{quote.gift.variantName && quote.gift.variantName !== "Default" ? ` (${quote.gift.variantName})` : ""}</span>
@@ -826,10 +836,10 @@ export default function CheckoutPage() {
           {/* Order summary sidebar */}
           <div className="bg-[#EDE6D4] p-6 h-fit">
             <h3 className="font-serif text-lg text-[#1C1711] mb-4"><Txt k="checkout.summary.title" /></h3>
-            {freeMin > 0 && (
-              <p className={`flex items-center gap-3 text-[0.95rem] mb-4 ${freeShippingApplied ? "text-green-800" : "text-[var(--dark-muted)]"}`}>
-                <span className="relative w-9 h-9 shrink-0"><Rays count={12} lit={freeShippingApplied ? 12 : Math.max(0, Math.floor((afterDiscount / freeMin) * 12))} full place="center" grow="none" inner={0.5} reach={0.5} /></span>
-                <span>{freeShippingApplied
+            {freeMin > 0 && (freeReached || afterDiscount < freeMin) && (
+              <p className={`flex items-center gap-3 text-[0.95rem] mb-4 ${freeReached ? "text-green-800" : "text-[var(--dark-muted)]"}`}>
+                <span className="relative w-9 h-9 shrink-0"><Rays count={12} lit={freeReached ? 12 : Math.max(0, Math.floor((afterDiscount / freeMin) * 12))} full place="center" grow="none" inner={0.5} reach={0.5} /></span>
+                <span>{freeReached
                   ? <Txt k="checkout.summary.freeUnlocked" />
                   : <Txt k="checkout.summary.addMoreForFree" vars={{ amount: formatPrice(freeMin - afterDiscount) }} />}</span>
               </p>
@@ -857,6 +867,12 @@ export default function CheckoutPage() {
                 <div className="flex justify-between text-green-700">
                   <span className="truncate mr-2">{quote.shippingRuleName}</span>
                   <span className="shrink-0">−{formatPrice(quote.shippingDiscount)}</span>
+                </div>
+              )}
+              {freeItem && (
+                <div className="flex justify-between gap-3 text-green-700">
+                  <span><GiftIcon /> {freeItem.name}: {freeItemName}</span>
+                  <span className="shrink-0">−{formatPrice(freeItem.amount)}</span>
                 </div>
               )}
               {quote?.gift && (

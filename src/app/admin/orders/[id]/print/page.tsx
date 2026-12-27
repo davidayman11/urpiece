@@ -4,6 +4,7 @@ import { redirect, notFound } from "next/navigation";
 import { format } from "date-fns";
 import { prisma } from "@/lib/prisma";
 import { formatPrice, parseJson } from "@/lib/utils";
+import { FREE_LINE } from "@/lib/free-item";
 import PrintButton from "@/components/admin/PrintButton";
 
 export const dynamic = "force-dynamic";
@@ -128,7 +129,7 @@ export default async function PrintOrderPage({ params, searchParams }: Props) {
                   <td style={{ padding: "8px 4px" }}>
                     {i.productName}
                     {i.variantName && <div style={{ color: "#666", fontSize: 11 }}>{i.variantName}</div>}
-                    {i.bundleName && <div style={{ color: "#666", fontSize: 11 }}>Bundle: {i.bundleName}</div>}
+                    {i.bundleName && <div style={{ color: "#666", fontSize: 11 }}>{i.bundleName === FREE_LINE ? "Free item" : `Bundle: ${i.bundleName}`}</div>}
                     {i.packagingName && <div style={{ color: "#666", fontSize: 11 }}>Packaging: {i.packagingName}</div>}
                   </td>
                   <td style={{ padding: "8px 4px", textAlign: "right" }}>{formatPrice(i.price)}</td>

@@ -16,6 +16,7 @@ export const arOrders: Record<string, string> = {
   "orders.detail.reason": "السبب: {reason}",
   "orders.detail.photos": "صورك",
   "orders.detail.items": "المنتجات",
+  "orders.detail.freeItem": "قطعة مجانية",
   "orders.detail.bundle": "باقة · {name}",
   "orders.detail.history": "سجل الطلب",
   "orders.detail.summary": "الملخص",

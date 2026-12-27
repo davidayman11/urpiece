@@ -14,7 +14,7 @@ interface Settings {
 }
 
 interface RuleForm {
-  name: string; nameAr: string; minAmount: string; minItems: string; type: "PERCENT" | "FIXED" | "GIFT" | "SHIP_PERCENT" | "SHIP_FIXED"; value: string; giftVariantId: string;
+  name: string; nameAr: string; minAmount: string; minItems: string; type: "PERCENT" | "FIXED" | "GIFT" | "CHEAPEST" | "SHIP_PERCENT" | "SHIP_FIXED"; value: string; giftVariantId: string;
   isActive: boolean; startsAt: string; endsAt: string;
 }
 
@@ -80,8 +80,8 @@ export default function DiscountsClient({
   const openEdit = (r: DiscountRule) => {
     setEditId(r.id);
     setForm({
-      name: r.name, nameAr: r.nameAr || "", minAmount: r.minAmount ? String(r.minAmount) : "", minItems: r.minItems ? String(r.minItems) : "", type: (["FIXED", "GIFT", "SHIP_PERCENT", "SHIP_FIXED"].includes(r.type) ? r.type : "PERCENT") as RuleForm["type"],
-      value: r.type === "GIFT" ? "" : String(r.value), giftVariantId: r.giftVariantId || "", isActive: r.isActive, startsAt: toLocal(r.startsAt), endsAt: toLocal(r.endsAt),
+      name: r.name, nameAr: r.nameAr || "", minAmount: r.minAmount ? String(r.minAmount) : "", minItems: r.minItems ? String(r.minItems) : "", type: (["FIXED", "GIFT", "CHEAPEST", "SHIP_PERCENT", "SHIP_FIXED"].includes(r.type) ? r.type : "PERCENT") as RuleForm["type"],
+      value: r.type === "GIFT" || r.type === "CHEAPEST" ? "" : String(r.value), giftVariantId: r.giftVariantId || "", isActive: r.isActive, startsAt: toLocal(r.startsAt), endsAt: toLocal(r.endsAt),
     });
     setModal("edit");
   };
@@ -113,6 +113,17 @@ export default function DiscountsClient({
     });
     router.refresh();
   };
+
+  // "cheapest item free": say in words what the numbers in the form mean
+  const setType = (type: RuleForm["type"]) =>
+    setForm((f) => ({ ...f, type, minItems: type === "CHEAPEST" && !(Number(f.minItems) >= 3) ? "3" : f.minItems }));
+  const cartCount = Math.floor(Number(form.minItems) || 0);
+  const cheapestText = cartCount < 2
+    ? "Write how many products must be in the cart, 2 or more. The free one counts too: for \"buy 2, get 1 free\" write 3."
+    : `Buy ${cartCount - 1}, get 1 free: with ${cartCount} products in the cart${Number(form.minAmount) > 0 ? ` and a total of ${formatPrice(Number(form.minAmount))} or more` : ""}, the customer pays for ${cartCount - 1} and the cheapest one is free.`;
+  // an order gets one free item, so tell the admin when two offers compete
+  const freeItemRule = rules.find((r) => r.isActive && r.type === "CHEAPEST");
+  const giftRule = rules.find((r) => r.isActive && r.type === "GIFT");
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -213,6 +224,12 @@ export default function DiscountsClient({
         </div>
 
         {rules.length === 0 && <p className="text-sm text-gray-400 py-4 text-center">No automatic discounts yet.</p>}
+        {freeItemRule && giftRule && (
+          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-3">
+            Two free-item offers are on: &quot;{freeItemRule.name}&quot; and &quot;{giftRule.name}&quot;. An order gets only one of them, whichever is worth more.
+            Turn off &quot;{giftRule.name}&quot; if the free item should always come from the customer&apos;s own cart.
+          </p>
+        )}
         {rules.map((r) => (
           <div key={r.id} className="flex items-center justify-between gap-3 border-t border-gray-50 pt-3">
             <div className="min-w-0">
@@ -220,6 +237,8 @@ export default function DiscountsClient({
               <p className="text-xs text-gray-500">
                 {r.type === "GIFT"
                   ? `🎁 Free gift: ${giftOptions.find((g) => g.id === r.giftVariantId)?.label || "(product no longer available)"}`
+                  : r.type === "CHEAPEST"
+                  ? "🎁 The cheapest item in the cart is free"
                   : r.type === "SHIP_PERCENT" || r.type === "SHIP_FIXED"
                   ? `🚚 ${r.type === "SHIP_FIXED" ? formatPrice(r.value) : `${r.value}%`} off shipping`
                   : `${r.type === "FIXED" ? formatPrice(r.value) : `${r.value}%`} off`}
@@ -247,7 +266,7 @@ export default function DiscountsClient({
             <div className="p-5 space-y-4">
               <div>
                 <label className="text-xs text-gray-500 mb-1 block">Name (shown to customers)</label>
-                <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Spend 700, get a free gift"
+                <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder={form.type === "CHEAPEST" ? "e.g. Buy 2, get 1 free" : "e.g. Spend 700, get a free gift"}
                   className="w-full border border-gray-200 rounded px-3 py-2 text-sm" />
               </div>
               <div>
@@ -255,10 +274,10 @@ export default function DiscountsClient({
                 <input dir="rtl" value={form.nameAr} onChange={(e) => setForm((f) => ({ ...f, nameAr: e.target.value }))} placeholder="بالعربية (optional)"
                   className="w-full border border-gray-200 rounded px-3 py-2 text-sm" />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 items-end">
                 <div>
-                  <label className="text-xs text-gray-500 mb-1 block">Number of products at least</label>
-                  <input type="number" min="0" value={form.minItems} onChange={(e) => setForm((f) => ({ ...f, minItems: e.target.value }))} placeholder="0 = any number"
+                  <label className="text-xs text-gray-500 mb-1 block">{form.type === "CHEAPEST" ? "Products in the cart (free one included)" : "Number of products at least"}</label>
+                  <input type="number" min="0" value={form.minItems} onChange={(e) => setForm((f) => ({ ...f, minItems: e.target.value }))} placeholder={form.type === "CHEAPEST" ? "3" : "0 = any number"}
                     className="w-full border border-gray-200 rounded px-3 py-2 text-sm" />
                 </div>
                 <div>
@@ -267,20 +286,31 @@ export default function DiscountsClient({
                     className="w-full border border-gray-200 rounded px-3 py-2 text-sm" />
                 </div>
               </div>
-              <p className="text-[11px] text-gray-400 -mt-2">
-                Example: 5 products and 25% off = &quot;buy 5 pieces, get 25% off&quot;. You can set the order total too (both must be met).
-              </p>
+              {form.type === "CHEAPEST" ? (
+                <p className="text-xs text-gray-700 bg-[#A8975E]/10 rounded p-2.5 -mt-1">{cheapestText}</p>
+              ) : (
+                <p className="text-[11px] text-gray-400 -mt-2">
+                  Example: 5 products and 25% off = &quot;buy 5 pieces, get 25% off&quot;. You can set the order total too (both must be met).
+                </p>
+              )}
               <div>
                 <label className="text-xs text-gray-500 mb-1 block">What the customer gets</label>
-                <select value={form.type} onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as RuleForm["type"] }))}
+                <select value={form.type} onChange={(e) => setType(e.target.value as RuleForm["type"])}
                   className="w-full border border-gray-200 rounded px-3 py-2 text-sm mb-2">
                   <option value="PERCENT">A discount in %</option>
                   <option value="FIXED">A discount in EGP</option>
                   <option value="SHIP_PERCENT">🚚 A discount on shipping in %</option>
                   <option value="SHIP_FIXED">🚚 A discount on shipping in EGP</option>
-                  <option value="GIFT">🎁 A free product</option>
+                  <option value="CHEAPEST">🎁 The cheapest item in their cart is free (buy 2, get 1 free)</option>
+                  <option value="GIFT">🎁 A free product that you choose</option>
                 </select>
-                {form.type === "GIFT" ? (
+                {form.type === "CHEAPEST" ? (
+                  <p className="text-[11px] text-gray-400">
+                    The customer picks the items, and the one with the lowest price becomes free by itself. One free item per order.
+                    Bundles have their own price, so they don&apos;t count and are never the free item. It isn&apos;t added on top of another order
+                    discount or free product: the customer gets whichever is worth more.
+                  </p>
+                ) : form.type === "GIFT" ? (
                   <>
                     <select value={form.giftVariantId} onChange={(e) => setForm((f) => ({ ...f, giftVariantId: e.target.value }))}
                       className="w-full border border-gray-200 rounded px-3 py-2 text-sm">
