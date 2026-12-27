@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   return (
-    <html lang={lang} dir={dirOf(lang)} className="h-full">
+    <html lang={lang} dir={dirOf(lang)} className="h-full" data-scroll-behavior="smooth" /* a new page opens at its very top, without gliding there */>
       <head>
         {/* photos come from Cloudinary; the two fonts used above the fold are ours (see globals.css) */}
         <link rel="preconnect" href="https://res.cloudinary.com" />

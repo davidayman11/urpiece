@@ -28,7 +28,7 @@ const PAGE_SLUGS = [
 const SECTION_TYPES = [
   {
     type: "hero", label: "Hero Section", page: "home",
-    fields: ["tagline", "taglineColor", "heading", "headingColor", "subheading", "buttonText", "buttonUrl", "secondaryText", "secondaryUrl", "image", "height"],
+    fields: ["tagline", "taglineColor", "heading", "headingColor", "subheading", "buttonText", "buttonUrl", "secondaryText", "secondaryUrl", "image", "imagePhone", "imageLayout", "imageTone", "height"],
   },
   {
     type: "banner", label: "Banner", page: "home",
@@ -137,6 +137,9 @@ const FIELD_LABELS: Record<string, string> = {
   speed: "Scroll time in seconds for one loop (lower = faster, default 30)",
   barUrl: "Link when clicked (optional)",
   height: "Banner height",
+  imagePhone: "Picture for phones (optional)",
+  imageLayout: "Where the picture goes",
+  imageTone: "Text on the picture",
   categoryIds: "Which categories to show",
   menuLinks: "Phone menu: links under Collections",
   spacing: "Spacing (space above and below)",
@@ -160,7 +163,14 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 const COLOR_FIELDS = new Set(["taglineColor", "eyebrowColor", "headingColor", "bgColor", "textColor", "iconColor", "raysColor"]);
+/** A line of help under a field of the hero */
+const HERO_HINTS: Record<string, string> = {
+  image: "Best without words on it: screens cut the edges of a picture, and your heading is written on top.",
+  imagePhone: "A phone is tall, so a wide picture loses its sides there. Upload a tall one (about 1080 × 1600) with the important part near the top. Empty = the same picture.",
+};
 const SELECT_FIELDS: Record<string, { value: string; label: string }[]> = {
+  imageLayout: [{ value: "behind", label: "Full screen, behind the text" }, { value: "beside", label: "Next to the text (above it on a phone)" }],
+  imageTone: [{ value: "dark", label: "Dark text on a light shade" }, { value: "light", label: "Light text on a dark shade" }],
   whenDone: [{ value: "hide", label: "Hide this section" }, { value: "message", label: "Show a text instead of the timer" }],
   height: [
     { value: "medium", label: "Medium — next section peeks in (recommended)" },
@@ -940,6 +950,8 @@ export default function PagesClient({
               {sectionType !== "custom" && currentTypeDef?.fields.map((field) => {
                 if (field === "scrollSeconds" && sectionType === "categories" && content.layoutMode !== "auto") return null;
                 if (field === "position" && sectionType === "marquee" && pageSlug !== "home") return null;
+                if (["imagePhone", "imageLayout", "imageTone"].includes(field) && !content.image) return null;
+                if (field === "imageTone" && content.imageLayout === "beside") return null;
                 if (field === "endsAt" && (content.countTo || "date") !== "date") return null;
                 if (field === "doneText" && content.whenDone !== "message") return null;
                 if (field === "bundleIds" && (content.bundleMode || "all") !== "selected") return null;
@@ -1109,8 +1121,9 @@ export default function PagesClient({
                       onChange={(e) => setContent((c) => ({ ...c, scrollSeconds: e.target.value }))}
                       className="w-28 border border-gray-200 rounded px-3 py-2 text-sm"
                     />
-                  ) : field === "image" ? (
+                  ) : field === "image" || field === "imagePhone" ? (
                     <div className="space-y-2">
+                      {sectionType === "hero" && <p className="text-[11px] text-gray-500">{HERO_HINTS[field]}</p>}
                       <input
                         type="text"
                         value={content[field] || ""}

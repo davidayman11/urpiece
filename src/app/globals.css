@@ -660,6 +660,29 @@ html[lang="ar"] .hero-title { line-height: 1.3; font-weight: 400; }
   .hero-title { font-size: clamp(3rem, calc(40cqi / (var(--len) * 0.44)), 8.6rem); }
   .hero-actions { margin-top: 2.4rem; }
 }
+/* the picture behind the words: both lie in the same cell. The shade belongs to the words, so it is always as tall as
+   they are; --a is the least that keeps small text readable (4.5) on any picture, white or black */
+.hero-full { --shade: 245 239 226; --a: 0.7; --dark-muted: #2E271C; --rose-ink: #5E2236; }
+.hero-full.is-dark { --shade: 28 23 17; --a: 0.76; --dark: #F5EFE2; --dark-muted: #EDE6D4; --rose-ink: #EDE6D4; }
+.hero-full .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr); min-height: var(--hero-m); overflow: hidden; }
+.hero-full .hero-photo { position: absolute; inset: 0; height: auto; }
+.hero-full .hero-copy {
+  grid-area: 1 / 1; align-self: end; padding: 5rem 1.35rem 1.7rem;
+  background: linear-gradient(to top, rgb(var(--shade) / calc(var(--a) + 0.14)), rgb(var(--shade) / var(--a)) calc(100% - 5rem), rgb(var(--shade) / calc(var(--a) * 0.5)) calc(100% - 2.5rem), transparent);
+}
+.hero-full .hero-actions { margin-top: 1.2rem; gap: 0.4rem 1.1rem; }
+@media (min-width: 820px) {
+  .hero-full .hero-grid { min-height: var(--hero-d, 72svh); }
+  .hero-full:not(.only-buttons) .hero-copy {
+    align-self: stretch; display: flex; flex-direction: column; justify-content: center; --to: to right;
+    padding: 4rem 52cqi 4rem max(1.35rem, calc((100cqi - 80rem) / 2 + 1.35rem));
+    background: linear-gradient(var(--to), rgb(var(--shade) / calc(var(--a) + 0.12)), rgb(var(--shade) / var(--a)) 40%, rgb(var(--shade) / calc(var(--a) * 0.4)) 55%, transparent 70%);
+  }
+  [dir="rtl"] .hero-full:not(.only-buttons) .hero-copy { --to: to left; padding: 4rem max(1.35rem, calc((100cqi - 80rem) / 2 + 1.35rem)) 4rem 52cqi; }
+  .hero-full .hero-actions { margin-top: 2.2rem; gap: 0.6rem 1.7rem; }
+}
+.hero-full .hero-title .rays { display: none; } /* nothing is drawn over the picture */
+.only-buttons .hero-actions { margin-top: 0; }
 @media (max-width: 819px) { .hero .rays g:last-child { display: none; } } /* it would cross the buttons */
 .hero .rays { color: var(--gold); filter: drop-shadow(0 0 1px rgba(254, 252, 248, 0.55)); }
 @media (prefers-reduced-motion: no-preference) {

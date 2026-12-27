@@ -7,12 +7,13 @@ const lum = (hex: string) => {
 /**
  * A text colour chosen in the admin, but only when it can be read on the cream page. (White was picked for the
  * banner when its words were printed over the photo; on cream it would vanish.) Otherwise the default is used.
+ * `paper`: what is behind the words when it isn't the cream page.
  * `contrast`: 3 is enough for large headings, small text needs 4.5.
  */
-export function inkOnCream(color?: string, contrast = 3): string | undefined {
+export function inkOnCream(color?: string, contrast = 3, paper = "#F5EFE2"): string | undefined {
   if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return color || undefined;
-  const cream = lum("#F5EFE2"), c = lum(color);
-  return (Math.max(cream, c) + 0.05) / (Math.min(cream, c) + 0.05) >= contrast ? color : undefined;
+  const p = lum(paper), c = lum(color);
+  return (Math.max(p, c) + 0.05) / (Math.min(p, c) + 0.05) >= contrast ? color : undefined;
 }
 
 /** Dark or cream words, whichever is read best on this background colour. */
