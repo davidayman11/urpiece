@@ -18,6 +18,7 @@ export default function CartPage() {
   const lang = useLang();
   const [freeMin, setFreeMin] = useState(0);
   const [hints, setHints] = useState<{ id: string; minItems: number; minAmount: number; type: string; value: number; name?: string; nameAr?: string | null; giftLimit?: number; giftCount?: number; giftName?: string | null; giftNameAr?: string | null }[]>([]);
+  const [matchOffers, setMatchOffers] = useState(true); // do the store's offers count for Spin Your Glow matches?
   useEffect(() => {
     fetch("/api/settings/payment")
       .then((r) => r.json())
@@ -25,7 +26,7 @@ export default function CartPage() {
       .catch(() => {});
     fetch("/api/settings/discount-hints")
       .then((r) => r.json())
-      .then((d) => setHints(Array.isArray(d.rules) ? d.rules : []))
+      .then((d) => { setHints(Array.isArray(d.rules) ? d.rules : []); setMatchOffers(d.matches !== false); })
       .catch(() => {});
   }, []);
 
@@ -81,22 +82,24 @@ export default function CartPage() {
 
   const cartTotal = total();
   // "buy N products, get X% off": tell the customer how close they are
-  const itemCount = items.reduce((n, i) => n + piecesIn(i), 0);
+  const forOffers = items.filter((i) => matchOffers || !i.glow);
+  const offersTotal = forOffers.reduce((n, i) => n + i.price * i.quantity, 0);
+  const itemCount = forOffers.reduce((n, i) => n + piecesIn(i), 0);
   const off = (r: { type: string; value: number }) => (r.type === "FIXED" ? formatPrice(r.value) : `${r.value}%`);
   // percent / EGP discounts that need N products keep the original message; the rest (free gift, shipping discount,
   // amount-only discounts) get a "spend X more" message below
   const plain = hints.filter((r) => (r.type === "PERCENT" || r.type === "FIXED") && r.minItems > 0);
   const goals = hints.filter((r) => !((r.type === "PERCENT" || r.type === "FIXED") && r.minItems > 0));
   // bundles have their own price: they don't count for "cheapest item free"
-  const ownCount = items.reduce((n, i) => n + ownPiecesIn(i), 0);
+  const ownCount = forOffers.reduce((n, i) => n + ownPiecesIn(i), 0);
   const missing = (r: { type: string; minItems: number }) => r.minItems - (r.type === "CHEAPEST" ? ownCount : itemCount);
   const need = (r: { type: string; minAmount: number; minItems: number }) => {
     const parts: string[] = [];
-    if (cartTotal < r.minAmount) parts.push(formatPrice(r.minAmount - cartTotal));
+    if (offersTotal < r.minAmount) parts.push(formatPrice(r.minAmount - offersTotal));
     if (missing(r) > 0) parts.push(`${missing(r)} ${t(missing(r) === 1 ? "cart.summary.productWord" : "cart.summary.productsWord")}`);
     return parts.join(" + ");
   };
-  const reached = (r: { type: string; minAmount: number; minItems: number }) => cartTotal >= r.minAmount && missing(r) <= 0;
+  const reached = (r: { type: string; minAmount: number; minItems: number }) => itemCount > 0 && offersTotal >= r.minAmount && missing(r) <= 0;
   // the piece that is free right now (only while the cart still qualifies)
   const freeRow = freeItem && goals.some((r) => r.type === "CHEAPEST" && reached(r)) ? freeRowOf(items, freeItem) : undefined;
   const freeAmount = freeRow && freeItem ? freeItem.amount : 0;
@@ -110,7 +113,7 @@ export default function CartPage() {
   // (just reached: the bar stays, full, until the gifts are there)
   const arriving = checked !== items ? goals.find((r) => r.type === "GIFT" && reached(r) && (r.giftCount ?? 1) > (r.giftLimit ?? 1)) : undefined;
   const barGoal = giftOffer ? undefined : arriving ?? goals.filter((r) => r.type === "GIFT" && !reached(r)).sort((a, b) => a.minAmount - b.minAmount)[0];
-  const barDone = barGoal ? Math.min(barGoal.minAmount > 0 ? cartTotal / barGoal.minAmount : 1, barGoal.minItems > 0 ? itemCount / barGoal.minItems : 1, 1) : 0;
+  const barDone = barGoal ? Math.min(barGoal.minAmount > 0 ? offersTotal / barGoal.minAmount : 1, barGoal.minItems > 0 ? itemCount / barGoal.minItems : 1, 1) : 0;
   const goalMsg = (r: (typeof hints)[number], done: boolean) => {
     const n = r.giftLimit ?? 1;
     const oneGift = (r.giftCount ?? 1) === 1;
@@ -125,17 +128,17 @@ export default function CartPage() {
       : done ? "cart.summary.discountUnlocked" : "cart.summary.addMoreForAmountDiscount";
     return <Txt k={key} vars={{ need: need(r), product: giftName, discount: off, n }} />;
   };
-  const nextGoal = goals.filter((r) => !reached(r) && r !== barGoal).sort((a, b) => (a.minAmount - cartTotal) - (b.minAmount - cartTotal))[0];
+  const nextGoal = goals.filter((r) => !reached(r) && r !== barGoal).sort((a, b) => a.minAmount - b.minAmount)[0];
   // the free piece replaces the other order offers (the customer gets whichever is worth more), except the ones on shipping
   const doneGoals = goals.filter((r) => reached(r) && (r.type === "CHEAPEST" ? !!freeRow : r.type === "GIFT" ? r === giftGoal && !!giftOffer?.auto : !freeRow || r.type.startsWith("SHIP_")));
-  const unlocked = plain.filter((r) => itemCount >= r.minItems && cartTotal >= r.minAmount).sort((a, b) => (b.type === "FIXED" ? b.value : (cartTotal * b.value) / 100) - (a.type === "FIXED" ? a.value : (cartTotal * a.value) / 100))[0];
+  const unlocked = plain.filter((r) => itemCount >= r.minItems && offersTotal >= r.minAmount).sort((a, b) => (b.type === "FIXED" ? b.value : (offersTotal * b.value) / 100) - (a.type === "FIXED" ? a.value : (offersTotal * a.value) / 100))[0];
   const nextHint = plain.find((r) => itemCount < r.minItems);
   const showUnlocked = !!unlocked && !freeRow;
   const packTotal = packagingTotal();
 
   // twelve rays round the total: each one is a twelfth of the way to free shipping
   const free = freeMin > 0 && payTotal >= freeMin;
-  const lit = freeMin > 0 ? Math.min(12, Math.floor((payTotal / freeMin) * 12)) : Math.min(12, itemCount);
+  const lit = freeMin > 0 ? Math.min(12, Math.floor((payTotal / freeMin) * 12)) : Math.min(12, items.reduce((n, i) => n + piecesIn(i), 0));
 
   return (
     <div data-font-area="cart" className="min-h-screen pt-[60px] pb-20 md:pb-28">
@@ -192,6 +195,7 @@ export default function CartPage() {
               );
             })}
           </ul>
+          {hints.length > 0 && forOffers.length < items.length && <p className="mt-6 text-[0.95rem] text-[var(--muted-ink)]"><Txt k="glow.cart.apart" /></p>}
           {barGoal && <GiftProgress title={L(lang, barGoal.name ?? "", barGoal.nameAr)} done={barDone}>{barGoal === arriving ? <Txt k={(barGoal.giftLimit ?? 1) > 1 ? "cart.gift.unlockedMany" : "cart.gift.unlockedOne"} vars={{ n: barGoal.giftLimit ?? 1 }} /> : goalMsg(barGoal, false)}</GiftProgress>}
           {giftOffer && !giftOffer.auto && <GiftPicker offer={giftOffer} picked={given.map((g) => g.variantId)} onChange={setGifts} />}
           </div>

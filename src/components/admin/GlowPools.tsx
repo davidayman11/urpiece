@@ -4,11 +4,12 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import { formatPrice } from "@/lib/utils";
 import { bundlePrice } from "@/lib/bundles";
-import { poolFacts, type GlowStock } from "@/lib/glow/match";
-import { PIECE_COUNTS, type GlowPool, type GlowSettings, type Metal, type PieceCount } from "@/lib/glow/settings";
+import { isKindOf, kindsOf, onlyType, poolFacts, type GlowStock } from "@/lib/glow/match";
+import { GLOW_KINDS, PIECE_COUNTS, type GlowKind, type GlowPool, type GlowSettings, type Metal, type PieceCount } from "@/lib/glow/settings";
 import type { AdminGlowBundle, AdminGlowProduct } from "@/lib/glow/server";
 
 const METALS: { value: Metal; label: string }[] = [{ value: "gold", label: "Gold" }, { value: "silver", label: "Silver" }, { value: "mixed", label: "Mixed / other" }];
+const KINDS: Record<GlowKind, string> = { necklace: "Necklace", bracelet: "Bracelet", ring: "Rings", other: "Others" };
 const nameOf = (m: Metal) => METALS.find((x) => x.value === m)!.label;
 const pieces = (n: number) => `${n} Piece${n === 1 ? "" : "s"}`;
 const inStock = (p: AdminGlowProduct) => p.variants.some((v) => v.stock > 0);
@@ -17,7 +18,7 @@ const priceOf = (p: AdminGlowProduct) => { const xs = p.variants.map((v) => v.pr
 const Photo = ({ src }: { src?: string }) => <span className="relative w-10 h-12 shrink-0 bg-gray-100 overflow-hidden rounded-sm">{src && <Image src={src} alt="" fill sizes="40px" className="object-cover" />}</span>;
 
 /** Which products and bundles may come up for 1, 2 and 3 pieces, and the colour of each product */
-export default function GlowPools({ form, onChange, products, bundles }: { form: GlowSettings; onChange: (v: Partial<GlowSettings>) => void; products: AdminGlowProduct[]; bundles: AdminGlowBundle[] }) {
+export default function GlowPools({ form, onChange, products, bundles, categories }: { form: GlowSettings; onChange: (v: Partial<GlowSettings>) => void; products: AdminGlowProduct[]; bundles: AdminGlowBundle[]; categories: { id: string; name: string; nameAr: string | null }[] }) {
   const [n, setN] = useState<PieceCount>(1);
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("");
@@ -25,8 +26,15 @@ export default function GlowPools({ form, onChange, products, bundles }: { form:
   const [making, setMaking] = useState<string[] | null>(null); // the combination that is being put together
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-  const stock: GlowStock = useMemo(() => ({ products: byId, bundles: new Map(bundles.map((b) => [b.id, b])), colors: form.colors }), [byId, bundles, form.colors]);
+  const stock: GlowStock = useMemo(() => ({
+    // the prices a match has: without the whole-store sale while the store's discounts don't count for matches
+    products: form.offers ? byId : new Map(products.map((p) => [p.id, { ...p, variants: p.variants.map((v) => ({ ...v, price: p.plain[v.id] })) }])),
+    bundles: new Map(bundles.map((b) => [b.id, b])), colors: form.colors, kinds: kindsOf(categories, form.kinds),
+  }), [byId, products, bundles, categories, form.offers, form.colors, form.kinds]);
   const pool = form.pools[n];
+  const inUse = categories.filter((c) => products.some((p) => p.groups.includes(c.id)));
+  const types = GLOW_KINDS.map((k) => ({ k, left: poolFacts(onlyType(form.pools[1], k, stock), 1, "all", stock).count, any: form.pools[1].products.some((id) => { const p = byId.get(id); return p && isKindOf(p.groups, k, stock.kinds); }) || onlyType(form.pools[1], k, stock).bundles.length > 0 }));
+  const asked = types.filter((x) => x.any);
   const setPool = (v: Partial<GlowPool>) => onChange({ pools: { ...form.pools, [n]: { ...pool, ...v } } });
   const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
@@ -74,7 +82,7 @@ export default function GlowPools({ form, onChange, products, bundles }: { form:
           {(["gold", "silver", "all"] as const).map((c) => {
             const f = poolFacts(pool, n, c, stock);
             return (
-              <li key={c} className={f.count < 3 ? "text-amber-700" : ""}>
+              <li key={c} className={f.count < form.choices ? "text-amber-700" : ""}>
                 {c === "all" ? "All colors" : nameOf(c)}: {f.count === 0 || f.low === null ? "nothing yet" : `${f.count.toLocaleString("en")} different match${f.count === 1 ? "" : "es"}, from ${formatPrice(f.low)}`}
               </li>
             );
@@ -84,6 +92,35 @@ export default function GlowPools({ form, onChange, products, bundles }: { form:
         {noColor > 0 && <p className="mt-1 text-xs text-amber-700">{noColor === 1 ? "1 product here has" : `${noColor} products here have`} no color yet, so {noColor === 1 ? "it comes" : "they come"} up only when the customer chooses &quot;All&quot;. <button type="button" className="underline" onClick={() => setOnly("color")}>Show products without a color</button></p>}
         {gone > 0 && <p className="mt-1 text-xs text-gray-500">{gone} of your choices {gone === 1 ? "is" : "are"} hidden or deleted in the store, so {gone === 1 ? "it does" : "they do"} not come up.</p>}
       </div>
+
+      {n === 1 && (
+        <div>
+          <h3 className="text-sm font-medium text-gray-800">Type of piece</h3>
+          <p className="text-xs text-gray-500 mt-0.5">
+            With &quot;1 Piece&quot; the customer also chooses what they want: Necklace, Bracelet, Rings, All or Others. A type shows only when this pool has products of it.
+          </p>
+          <p className={`mt-1 text-sm ${asked.length > 1 ? "text-gray-700" : "text-amber-700"}`}>
+            {asked.length > 1
+              ? `In this pool now: ${asked.map((x) => `${KINDS[x.k]} ${x.left}`).join(", ")} in stock.`
+              : asked.length === 1 ? `This pool has only one type now (${KINDS[asked[0].k]}), so customers are not asked. Select products of another type below.` : "Select products below first."}
+          </p>
+          <details className="mt-2">
+            <summary className="cursor-pointer text-xs text-gray-600 underline">Choose which type each category is</summary>
+            <ul className="mt-2 grid sm:grid-cols-2 gap-x-6 gap-y-2">
+              {inUse.map((c) => (
+                <li key={c.id}>
+                  <label className="flex items-center justify-between gap-3 text-sm text-gray-800">
+                    <span className="min-w-0">{c.name}</span>
+                    <select value={stock.kinds[c.id]} onChange={(e) => onChange({ kinds: { ...form.kinds, [c.id]: e.target.value as GlowKind } })} className="w-32 shrink-0 border border-gray-200 rounded px-2 py-1.5 text-xs bg-white">
+                      {GLOW_KINDS.map((k) => <option key={k} value={k}>{KINDS[k]}</option>)}
+                    </select>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
+      )}
 
       {n > 1 && (
         <div>

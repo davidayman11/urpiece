@@ -4,13 +4,13 @@ import { bestSale, salesOf, storePercent, type StoreSales } from "@/lib/pricing"
 import { allocateBundle, bundlePrice } from "@/lib/bundles";
 import { coverImage, parseImgs } from "@/lib/product-images";
 import { nextShopDay, shopDay } from "./day";
-import { autoMetal, matchChoices, metalIn, poolFacts, type GlowBundle, type GlowChoice, type GlowProduct, type GlowStock } from "./match";
-import { GLOW_DAYS, GLOW_KEY, PIECE_COUNTS, glowUnit, normalizeGlow, type GlowColor, type GlowPurpose, type GlowSettings, type PieceCount } from "./settings";
+import { autoMetal, matchChoices, metalIn, poolFacts, type GlowBundle, type GlowChoice, type GlowProduct, type GlowStock, isKindOf, kindsOf, onlyType } from "./match";
+import { GLOW_DAYS, GLOW_KEY, GLOW_KINDS, PIECE_COUNTS, glowUnit, normalizeGlow, type GlowColor, type GlowKind, type GlowPurpose, type GlowSettings, type GlowType, type PieceCount } from "./settings";
 import type { GlowSpin, Prisma } from "@prisma/client";
 
-export interface GlowFilters { budget: number; purpose: GlowPurpose; pieces: PieceCount; color: GlowColor }
-/** percent = the "For Myself" discount on the day of the spin (0 for a gift) */
-export type SavedFilters = GlowFilters & { percent: number };
+export interface GlowFilters { budget: number; purpose: GlowPurpose; pieces: PieceCount; color: GlowColor; /** only asked for one piece */ type: GlowType }
+/** percent = the "For Myself" discount on the day of the spin (0 for a gift), want = how many matches a spin gave that day */
+export type SavedFilters = GlowFilters & { percent: number; want: number };
 
 export interface GlowPieceView { variantId: string; name: string; nameAr?: string; option: string; optionAr?: string; image: string; href: string }
 export interface GlowChoiceView {
@@ -30,17 +30,22 @@ export async function loadGlow(): Promise<GlowSettings> {
   return normalizeGlow(parseJson<unknown>(row?.value || "{}", {}));
 }
 
-async function storeSales(): Promise<StoreSales> {
+/** offers = does the sale on the whole store count for matches? */
+async function storeSales(offers: boolean): Promise<StoreSales> {
   const [settings, rules] = await Promise.all([
     prisma.paymentSettings.findFirst({ select: { salesEnabled: true } }),
     prisma.discountRule.findMany({ where: { isActive: true, type: "STORE" } }),
   ]);
-  return { own: settings?.salesEnabled !== false, percent: storePercent(rules) };
+  return { own: settings?.salesEnabled !== false, percent: offers ? storePercent(rules) : 0 };
 }
+
+/** every category a product is in */
+const groupsOf = (p: { categoryId: string | null; categoryIds: string }) => [...new Set([p.categoryId, ...parseJson<string[]>(p.categoryIds, [])].filter((x): x is string => !!x))];
+const allCategories = () => prisma.category.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, nameAr: true } });
 
 type ProductRow = Prisma.ProductGetPayload<{ include: { variants: true } }>;
 const toGlowProduct = (p: ProductRow, store: StoreSales): GlowProduct => ({
-  id: p.id, category: p.categoryId, auto: autoMetal(p),
+  id: p.id, category: p.categoryId, groups: groupsOf(p), auto: autoMetal(p),
   variants: p.variants.map((v) => ({ id: v.id, price: bestSale(v.price, salesOf(p, store)).price, list: v.price, stock: v.inventory, own: metalIn(v.name, v.nameAr) })),
 });
 
@@ -52,32 +57,51 @@ export async function loadStock(s: GlowSettings, counts: PieceCount[] = PIECE_CO
     select: { id: true, priceType: true, priceValue: true, items: { orderBy: { sortOrder: "asc" }, select: { id: true, productId: true, variantId: true } } },
   });
   const wanted = [...new Set([...pools.flatMap((p) => [...p.products, ...p.sets.flat()]), ...bundles.flatMap((b) => b.items.map((i) => i.productId))])];
-  const [products, store] = await Promise.all([
+  const [products, store, categories] = await Promise.all([
     prisma.product.findMany({ where: { id: { in: wanted }, isActive: true }, include: { variants: { where: { isActive: true } } } }),
-    storeSales(),
+    storeSales(s.offers),
+    allCategories(),
   ]);
   return {
     colors: s.colors,
+    kinds: kindsOf(categories, s.kinds),
     bundles: new Map(bundles.map((b) => [b.id, b])),
     products: new Map(products.map((p) => [p.id, toGlowProduct(p, store)])),
   };
 }
 
-export type AdminGlowProduct = GlowProduct & { name: string; image: string; group: string };
+/** plain = the prices without the sale on the whole store, for when it doesn't count for matches */
+export type AdminGlowProduct = GlowProduct & { plain: Record<string, number>; name: string; image: string; group: string };
 export type AdminGlowBundle = GlowBundle & { name: string; image: string };
 
+/** The types there are in the pool for one piece. With fewer than two there is nothing to ask. */
+export async function glowTypes(s: GlowSettings): Promise<GlowKind[]> {
+  const pool = s.pools[1];
+  const [categories, inBundles] = await Promise.all([
+    allCategories(),
+    pool.bundles.length ? prisma.bundleItem.findMany({ where: { bundleId: { in: pool.bundles }, bundle: { isActive: true } }, select: { productId: true } }) : [],
+  ]);
+  const products = await prisma.product.findMany({ where: { id: { in: [...pool.products, ...inBundles.map((i) => i.productId)] }, isActive: true }, select: { categoryId: true, categoryIds: true } });
+  const kinds = kindsOf(categories, s.kinds);
+  const there = GLOW_KINDS.filter((k) => products.some((p) => isKindOf(groupsOf(p), k, kinds)));
+  return there.length > 1 ? there : [];
+}
+
 /** Everything the admin page can put in a pool */
-export async function glowCatalog(): Promise<{ products: AdminGlowProduct[]; bundles: AdminGlowBundle[] }> {
-  const [products, bundles, store] = await Promise.all([
+export async function glowCatalog(): Promise<{ products: AdminGlowProduct[]; bundles: AdminGlowBundle[]; categories: { id: string; name: string; nameAr: string | null }[] }> {
+  const [products, bundles, store, categories] = await Promise.all([
     prisma.product.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, include: { variants: { where: { isActive: true } }, category: { select: { name: true } } } }),
     prisma.bundle.findMany({
       where: { isActive: true, mode: "FIXED" }, orderBy: { name: "asc" },
       select: { id: true, name: true, image: true, priceType: true, priceValue: true, items: { orderBy: { sortOrder: "asc" }, select: { id: true, productId: true, variantId: true, product: { select: { images: true, variants: { select: { images: true } } } } } } },
     }),
-    storeSales(),
+    storeSales(true),
+    allCategories(),
   ]);
+  const plainOf = (p: ProductRow) => Object.fromEntries(toGlowProduct(p, { ...store, percent: 0 }).variants.map((v) => [v.id, v.price]));
   return {
-    products: products.map((p) => ({ ...toGlowProduct(p, store), name: p.name.trim(), image: coverImage(p.images, p.variants), group: p.category?.name ?? "" })),
+    categories,
+    products: products.map((p) => ({ ...toGlowProduct(p, store), plain: plainOf(p), name: p.name.trim(), image: coverImage(p.images, p.variants), group: p.category?.name ?? "" })),
     bundles: bundles.map(({ items, image, ...b }) => ({
       ...b, image: image || (items[0] ? coverImage(items[0].product.images, items[0].product.variants) : ""),
       items: items.map(({ id, productId, variantId }) => ({ id, productId, variantId })),
@@ -95,20 +119,21 @@ export async function glowRange(s: GlowSettings): Promise<GlowSettings["range"]>
   return { low, high: Math.max(low + 500, Math.ceil(Math.max(...facts.map((f) => f.high)) / 100) * 100) };
 }
 
-export const filtersOf = (r: Pick<GlowSpin, "filters">) => parseJson<SavedFilters>(r.filters, { budget: 0, purpose: "self", pieces: 1, color: "all", percent: 0 });
+/** the first spins were saved without a type and always had three matches */
+export const filtersOf = (r: Pick<GlowSpin, "filters">): SavedFilters => ({ budget: 0, purpose: "self", pieces: 1, color: "all", type: "all", percent: 0, want: 3, ...parseJson<Partial<SavedFilters>>(r.filters, {}) });
 export const choicesOf = (r: Pick<GlowSpin, "results">) => parseJson<GlowChoice[]>(r.results, []);
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 /** The discount a match has in the cart. After some days it goes back to the normal price. */
 export const percentOf = (r: Pick<GlowSpin, "filters" | "createdAt">) => { const f = filtersOf(r); return f.purpose === "self" && r.createdAt > daysAgo(GLOW_DAYS) ? Math.min(90, Math.max(0, Number(f.percent) || 0)) : 0; };
 
 /** Saved spins with the names, photos and prices of today */
-async function show(rows: GlowSpin[]): Promise<GlowSpinView[]> {
+async function show(rows: GlowSpin[], s: GlowSettings): Promise<GlowSpinView[]> {
   const day = shopDay();
   const all = rows.flatMap(choicesOf);
   const [variants, bundles, store] = await Promise.all([
     prisma.variant.findMany({ where: { id: { in: [...new Set(all.flatMap((c) => c.v))] } }, include: { product: { include: { variants: { select: { images: true, isActive: true } } } } } }),
     prisma.bundle.findMany({ where: { id: { in: all.flatMap((c) => (c.b ? [c.b] : [])) }, isActive: true }, select: { id: true, name: true, nameAr: true, priceType: true, priceValue: true } }),
-    storeSales(),
+    storeSales(s.offers),
   ]);
   const byId = new Map(variants.map((v) => [v.id, v]));
   return rows.map((r) => {
@@ -121,7 +146,7 @@ async function show(rows: GlowSpin[]): Promise<GlowSpinView[]> {
         const vs = c.v.flatMap((id) => byId.get(id) ?? []);
         const b = c.b ? bundles.find((x) => x.id === c.b) : undefined;
         if (vs.length !== c.v.length || (c.b && !b)) return []; // a product or bundle that was deleted
-        const list = vs.reduce((s, v) => s + v.price, 0);
+        const list = vs.reduce((sum, v) => sum + v.price, 0);
         // the same sums as the order (pricing-engine.ts), piece by piece
         const units = b ? allocateBundle(vs.map((v) => v.price), bundlePrice(b.priceType, b.priceValue, list)) : vs.map((v) => bestSale(v.price, salesOf(v.product, store)).price);
         const add = (xs: number[]) => Math.round(xs.reduce((x, y) => x + y, 0) * 100) / 100;
@@ -146,15 +171,15 @@ export async function glowState(email: string, s: GlowSettings): Promise<GlowSta
   const day = shopDay(now);
   const rows = await prisma.glowSpin.findMany({ where: { email, createdAt: { gte: daysAgo(GLOW_DAYS) } }, orderBy: { createdAt: "asc" } });
   const today = rows.filter((r) => r.day === day);
-  return { used: Math.min(today.length, s.limit), limit: s.limit, resetAt: nextShopDay(now), now, spins: await show(rows.filter((r) => r.day === day || parseJson<number[]>(r.saved, []).length > 0)) };
+  return { used: Math.min(today.length, s.limit), limit: s.limit, resetAt: nextShopDay(now), now, spins: await show(rows.filter((r) => r.day === day || parseJson<number[]>(r.saved, []).length > 0), s) };
 }
 
 export type SpinResult = { ok: true; state: GlowState; id: string } | { ok: false; why: "limit"; state: GlowState } | { ok: false; why: "none"; /** the lowest price for this number of pieces in this colour (null = nothing in stock) */ low: number | null };
 
 /** One spin. It only counts when there is something to show. */
 export async function spin(email: string, f: GlowFilters, s: GlowSettings): Promise<SpinResult> {
-  const pool = s.pools[f.pieces];
   const stock = await loadStock(s, [f.pieces]);
+  const pool = f.pieces === 1 ? onlyType(s.pools[1], f.type, stock) : s.pools[f.pieces];
   const products = new Map([...stock.products.values()].flatMap((p) => p.variants.map((v) => [v.id, p.id] as const)));
   // two taps (or two phones) at the same moment: the database lets only one of them have a number, the other tries the next
   for (let turn = 0; turn < 4; turn++) {
@@ -162,10 +187,10 @@ export async function spin(email: string, f: GlowFilters, s: GlowSettings): Prom
     const today = await prisma.glowSpin.findMany({ where: { email, day }, select: { number: true, results: true } });
     if (today.length >= s.limit) break;
     const seen = today.flatMap(choicesOf).map((c) => c.v.map((id) => products.get(id) ?? id));
-    const choices = matchChoices({ pool, pieces: f.pieces, color: f.color, budget: f.budget, stock, seen });
+    const choices = matchChoices({ pool, pieces: f.pieces, color: f.color, budget: f.budget, stock, seen, want: s.choices });
     if (choices.length === 0) return { ok: false, why: "none", low: poolFacts(pool, f.pieces, f.color, stock).low };
     try {
-      const filters: SavedFilters = { ...f, percent: f.purpose === "self" ? s.percent : 0 };
+      const filters: SavedFilters = { ...f, percent: f.purpose === "self" ? s.percent : 0, want: s.choices };
       const row = await prisma.glowSpin.create({ data: { email, day, number: Math.max(0, ...today.map((r) => r.number)) + 1, filters: JSON.stringify(filters), results: JSON.stringify(choices) } });
       return { ok: true, state: await glowState(email, s), id: row.id };
     } catch (e) {

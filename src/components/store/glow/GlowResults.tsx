@@ -66,7 +66,7 @@ export default function GlowResults({ email, state, open, onOpen, onMark, pack, 
       <div id="glow-cards" role="tabpanel" aria-labelledby={`glow-tab-${tab}`} key={tab}>
         {spin && (
           <p className="glow-asked">
-            {formatPrice(spin.budget)} · <Txt k={`glow.pieces.${spin.pieces}`} /> · <Txt k={`glow.color.${spin.color}`} /> · <Txt k={`glow.purpose.${spin.purpose}`} />
+            {formatPrice(spin.budget)} · <Txt k={`glow.pieces.${spin.pieces}`} />{spin.pieces === 1 && (spin.type ?? "all") !== "all" && <> · <Txt k={`glow.type.${spin.type}`} /></>} · <Txt k={`glow.color.${spin.color}`} /> · <Txt k={`glow.purpose.${spin.purpose}`} />
           </p>
         )}
 
@@ -93,12 +93,12 @@ export default function GlowResults({ email, state, open, onOpen, onMark, pack, 
         )}
 
         {cards.length === 0 && <p className="glow-empty"><Txt k="glow.saved.empty" /></p>}
-        <ul className="glow-cards">
+        <ul className={`glow-cards is-${cards.length}`}>
           {cards.map(({ spin: s, c }) => (
             <Match key={`${s.id}-${c.i}`} spin={s} c={c} pack={pack} name={s.purpose === "gift" ? name : ""} onHeart={() => heart(s, c)} onAdded={onAdded} />
           ))}
         </ul>
-        {spin && spin.choices.length > 0 && spin.choices.length < 3 && <p className="glow-empty"><Txt k="glow.fewer" /></p>}
+        {spin && spin.choices.length > 0 && spin.choices.length < spin.want && <p className="glow-empty"><Txt k="glow.fewer" /></p>}
       </div>
     </>
   );

@@ -5,6 +5,12 @@ export type GlowColor = "gold" | "silver" | "all";
 export type GlowPurpose = "gift" | "self";
 export type PieceCount = 1 | 2 | 3;
 export const PIECE_COUNTS: PieceCount[] = [1, 2, 3];
+/** What a single piece can be. "all" is the customer's answer when it doesn't matter */
+export type GlowKind = "necklace" | "bracelet" | "ring" | "other";
+export type GlowType = GlowKind | "all";
+export const GLOW_KINDS: GlowKind[] = ["necklace", "bracelet", "ring", "other"];
+/** how many matches one spin can show at most */
+export const MAX_CHOICES = 6;
 
 /** What can come up when a customer asks for this many pieces. Nothing outside it is ever shown. */
 export interface GlowPool {
@@ -20,6 +26,11 @@ export interface GlowSettings {
   on: boolean;
   title: string; titleAr: string;
   subtitle: string; subtitleAr: string;
+  /** do the discounts of Admin > Discounts (whole-store sale, order discounts, free gifts, buy 2 get 1, shipping) count for
+      matches? Off = a match gets none of them and doesn't count toward them. The products' own sale prices always count */
+  offers: boolean;
+  /** matches in one spin */
+  choices: number;
   /** spins a day for one email */
   limit: number;
   /** % off for "For Myself" */
@@ -29,6 +40,8 @@ export interface GlowSettings {
   pools: Record<PieceCount, GlowPool>;
   /** the colour of products whose name and options don't say it (product id -> colour) */
   colors: Record<string, Metal>;
+  /** what the pieces of a category are, where its name doesn't say it (category id -> kind) */
+  kinds: Record<string, GlowKind>;
   /** worked out when the settings are saved: the ends of the budget slider */
   range: { low: number; high: number };
 }
@@ -42,7 +55,9 @@ const emptyPool = (): GlowPool => ({ products: [], sets: [], bundles: [] });
 export const GLOW_DEFAULTS: GlowSettings = {
   on: false,
   title: "Spin Your Glow ✨", titleAr: "لفّي واكتشفي لمعتكِ ✨",
-  subtitle: "Set your vibe & budget, get 3 curated matches.", subtitleAr: "حددي ذوقكِ وميزانيتكِ، ونختار لكِ 3 اقتراحات منسّقة.",
+  subtitle: "Set your vibe & budget, get {n} curated matches.", subtitleAr: "حددي ذوقكِ وميزانيتكِ، ونختار لكِ {n} اقتراحات منسّقة.",
+  offers: false,
+  choices: 3,
   limit: 3,
   percent: 5,
   celebrate: "Congratulations! You found your best match ✨", celebrateAr: "مبروك! لقيتي القطعة الأنسب ليكي ✨",
@@ -53,9 +68,13 @@ export const GLOW_DEFAULTS: GlowSettings = {
   },
   pools: { 1: emptyPool(), 2: emptyPool(), 3: emptyPool() },
   colors: {},
+  kinds: {},
   range: { low: 100, high: 3000 },
 };
 
+/** the subtitles from before the number of matches could be changed: they follow the number now */
+const FIXED_3 = ["Set your vibe & budget, get 3 curated matches.", "حددي ذوقكِ وميزانيتكِ، ونختار لكِ 3 اقتراحات منسّقة."];
+const isKind = (x: unknown): x is GlowKind => GLOW_KINDS.includes(x as GlowKind);
 const isMetal = (x: unknown): x is Metal => x === "gold" || x === "silver" || x === "mixed";
 const ids = (x: unknown): string[] => (Array.isArray(x) ? [...new Set(x.filter((i): i is string => typeof i === "string" && !!i))] : []);
 const whole = (x: unknown, min: number, max: number, def: number) => {
@@ -69,7 +88,7 @@ export function normalizeGlow(raw: unknown): GlowSettings {
   const d = GLOW_DEFAULTS;
   const text = (o: Record<string, unknown>, k: string, def: string, max = 300) => {
     const v = o[k];
-    if (typeof v !== "string") return def;
+    if (typeof v !== "string" || FIXED_3.includes(v.trim())) return def;
     return v.trim().slice(0, max) || (k.endsWith("Ar") ? "" : def);
   };
   const pack = (r.pack && typeof r.pack === "object" ? r.pack : {}) as Record<string, unknown>;
@@ -89,6 +108,8 @@ export function normalizeGlow(raw: unknown): GlowSettings {
     on: r.on === true,
     title: text(r, "title", d.title, 80), titleAr: text(r, "titleAr", d.titleAr, 80),
     subtitle: text(r, "subtitle", d.subtitle), subtitleAr: text(r, "subtitleAr", d.subtitleAr),
+    offers: r.offers === true,
+    choices: whole(r.choices, 1, MAX_CHOICES, d.choices),
     limit: whole(r.limit, 1, 20, d.limit),
     percent: whole(r.percent, 0, 90, d.percent),
     celebrate: text(r, "celebrate", d.celebrate), celebrateAr: text(r, "celebrateAr", d.celebrateAr),
@@ -101,6 +122,7 @@ export function normalizeGlow(raw: unknown): GlowSettings {
     },
     pools: { 1: pool(1), 2: pool(2), 3: pool(3) },
     colors: Object.fromEntries(Object.entries((r.colors && typeof r.colors === "object" ? r.colors : {}) as Record<string, unknown>).filter((e): e is [string, Metal] => isMetal(e[1]))),
+    kinds: Object.fromEntries(Object.entries((r.kinds && typeof r.kinds === "object" ? r.kinds : {}) as Record<string, unknown>).filter((e): e is [string, GlowKind] => isKind(e[1]))),
     range: { low: whole(range.low, 1, 1e6, d.range.low), high: whole(range.high, 1, 1e6, d.range.high) },
   };
 }

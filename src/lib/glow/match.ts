@@ -1,12 +1,12 @@
 import { bundlePrice } from "@/lib/bundles";
-import type { GlowColor, GlowPool, Metal, PieceCount } from "./settings";
+import type { GlowColor, GlowKind, GlowPool, GlowType, Metal, PieceCount } from "./settings";
 
 /** The matchmaking itself: no database in here, so the admin page can show what each pool gives before it is saved. */
 
 export interface GlowVariant { id: string; /** what the shop asks for it now */ price: number; /** its normal price (bundles are worked out from it) */ list: number; stock: number; /** the colour its own name says */ own: Metal | null }
-export interface GlowProduct { id: string; category: string | null; /** the colour its name or description says */ auto: Metal | null; variants: GlowVariant[] }
+export interface GlowProduct { id: string; category: string | null; /** all its categories */ groups: string[]; /** the colour its name or description says */ auto: Metal | null; variants: GlowVariant[] }
 export interface GlowBundle { id: string; priceType: string; priceValue: number; items: { id: string; productId: string; variantId: string | null }[] }
-export interface GlowStock { products: Map<string, GlowProduct>; bundles: Map<string, GlowBundle>; colors: Record<string, Metal> }
+export interface GlowStock { products: Map<string, GlowProduct>; bundles: Map<string, GlowBundle>; colors: Record<string, Metal>; /** what the pieces of each category are */ kinds: Record<string, GlowKind> }
 
 /** One match as it is saved: the variants, and the bundle they are sold as (if it is one) */
 export interface GlowChoice { v: string[]; b?: string; s?: Record<string, string> }
@@ -24,6 +24,28 @@ export function autoMetal(p: { name: string; nameAr?: string | null; description
   return metalIn(p.name, p.nameAr) ?? (d === "mixed" ? null : d);
 }
 export const metalOf = (p: Pick<GlowProduct, "id" | "auto">, v: Pick<GlowVariant, "own">, colors: Record<string, Metal>): Metal | null => v.own ?? colors[p.id] ?? p.auto;
+
+/** What a category holds, from its name ("Earrings" are not rings) */
+export function kindIn(...names: (string | null | undefined)[]): GlowKind {
+  const s = names.filter(Boolean).join(" ");
+  if (/neck|pendant|choker|قلاد|قلائد|سلسل|سلاسل|عقد|عقود/i.test(s)) return "necklace";
+  if (/brace|bangle|cuff|hand\s?chain|سوار|[أا]ساور|[أا]نسيال|غوايش/i.test(s)) return "bracelet";
+  if (!/ear[\s-]?ring/i.test(s) && /\brings?\b|خاتم|خواتم/i.test(s)) return "ring";
+  return "other";
+}
+export const kindsOf = (categories: { id: string; name: string; nameAr?: string | null }[], own: Record<string, GlowKind>): Record<string, GlowKind> =>
+  Object.fromEntries(categories.map((c) => [c.id, own[c.id] ?? kindIn(c.name, c.nameAr)]));
+/** A necklace that is also in "Matching For Couples" is a necklace; "other" is what is in no category of the three */
+export function isKindOf(groups: string[], kind: GlowKind, kinds: Record<string, GlowKind>): boolean {
+  const known = groups.map((g) => kinds[g]).filter((k) => k && k !== "other");
+  return kind === "other" ? known.length === 0 : known.includes(kind);
+}
+/** The part of a pool that is of this type */
+export function onlyType(pool: GlowPool, type: GlowType, stock: GlowStock): GlowPool {
+  if (type === "all") return pool;
+  const fits = (id: string) => { const p = stock.products.get(id); return !!p && isKindOf(p.groups, type, stock.kinds); };
+  return { products: pool.products.filter(fits), sets: pool.sets.filter((s) => s.every(fits)), bundles: pool.bundles.filter((id) => stock.bundles.get(id)?.items.every((it) => fits(it.productId))) };
+}
 
 /** The options of a product that are in stock in this colour, the cheapest first */
 function usable(p: GlowProduct | undefined, color: GlowColor, colors: Record<string, Metal>, by: "price" | "list" = "price"): GlowVariant[] {
@@ -90,10 +112,10 @@ function putTogether(pool: GlowPool, n: PieceCount, color: GlowColor, stock: Glo
   return out;
 }
 
-export interface MatchInput { pool: GlowPool; pieces: PieceCount; color: GlowColor; budget: number; stock: GlowStock; /** matches this person already saw today (product ids of each) */ seen?: string[][]; want?: number; rand?: () => number }
+export interface MatchInput { pool: GlowPool; pieces: PieceCount; color: GlowColor; budget: number; stock: GlowStock; /** matches this person already saw today (product ids of each) */ seen?: string[][]; /** how many matches */ want?: number; rand?: () => number }
 
 /**
- * Up to three matches from the pool, in stock, in the colour and within the budget. The ones made by hand and the ones
+ * The matches of one spin (as many as the admin wants, if there are that many) from the pool, in stock, in the colour and within the budget. The ones made by hand and the ones
  * that make good use of the budget come up more often, with some luck in it, so every spin is different.
  */
 export function matchChoices({ pool, pieces, color, budget, stock, seen = [], want = 3, rand = Math.random }: MatchInput): GlowChoice[] {
@@ -109,7 +131,7 @@ export function matchChoices({ pool, pieces, color, budget, stock, seen = [], wa
     for (let i = 1; i < left.length; i++) if (left[i].score > left[best].score) best = i;
     const [{ c }] = left.splice(best, 1);
     out.push(c.choice);
-    // three different ideas: a piece that is already in one of them counts against the next
+    // different ideas: a piece that is already in one of them counts against the next
     for (const x of left) x.score -= 2.5 * x.c.products.filter((id) => c.products.includes(id)).length;
   }
   return out;

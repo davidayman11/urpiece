@@ -785,6 +785,13 @@ html[lang="ar"] .glow-title { line-height: 1.35; font-weight: 400; font-size: cl
 .glow-seg label:hover span { background: var(--cream); }
 .glow-seg input:checked + span { background: var(--gold-ink); color: #fff; }
 .glow-seg input:focus-visible + span { outline: 2px solid var(--gold-ink); outline-offset: 3px; }
+/* more than three answers: separate boxes that go to a second line on a phone */
+.glow-seg.is-many { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.45rem; box-shadow: none; }
+.glow-seg.is-many label { grid-column: span 2; border: 0; box-shadow: inset 0 0 0 1px var(--line); }
+.glow-seg.is-4 label, .glow-seg.is-5 label:nth-child(n + 4) { grid-column: span 3; }
+@media (min-width: 640px) {
+  .glow-seg.is-many { display: flex; }
+}
 .glow-dot { flex: none; width: 1rem; height: 1rem; border-radius: 50%; border: 1px solid rgba(28, 23, 17, 0.25); }
 .glow-dot.is-gold { background: linear-gradient(135deg, #F3E2A9, #C09A45 60%, #9A7A34); }
 .glow-dot.is-silver { background: linear-gradient(135deg, #FFFFFF, #C3C6CA 60%, #8F949A); }
@@ -818,9 +825,10 @@ html[lang="ar"] .glow-title { line-height: 1.35; font-weight: 400; font-size: cl
 .glow-empty { margin-top: 1.3rem; color: var(--dark-muted); }
 /* a phone: one row that is swiped, with the next match in sight */
 .glow-cards { display: flex; gap: 1.1rem; margin: 1.5rem -1.35rem 0; padding: 0.3rem 1.35rem 0.6rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 1.35rem; scrollbar-width: thin; }
-.glow-match { flex: 0 0 min(80%, 21rem); display: flex; flex-direction: column; scroll-snap-align: start; animation: fadeUp 0.8s var(--silk) both; }
+.glow-match { flex: 0 0 min(80%, 18rem); display: flex; flex-direction: column; scroll-snap-align: start; animation: fadeUp 0.8s var(--silk) both; }
 .glow-match:nth-child(2) { animation-delay: 0.1s; }
 .glow-match:nth-child(3) { animation-delay: 0.2s; }
+.glow-match:nth-child(n + 4) { animation-delay: 0.3s; }
 .glow-match h4 { margin-top: 0.8rem; font-size: 1.45rem; line-height: 1.15; color: var(--dark); }
 .glow-pics { position: relative; display: grid; gap: 2px; width: 100%; height: 100%; overflow: hidden; }
 .glow-pics.is-2, .glow-pics.is-3 { grid-template-columns: 1fr 1fr; }
@@ -838,7 +846,7 @@ html[lang="ar"] .glow-title { line-height: 1.35; font-weight: 400; font-size: cl
 .glow-pieces { margin-top: 0.35rem; font-size: 1rem; line-height: 1.4; color: var(--dark-muted); }
 .glow-pieces a { text-decoration: underline; text-decoration-color: var(--gold-light); text-underline-offset: 4px; }
 .glow-pieces a:hover { color: var(--dark); text-decoration-color: currentColor; }
-.glow-price { display: flex; align-items: baseline; gap: 0.7rem; margin-top: auto; padding-top: 0.7rem; }
+.glow-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.7rem; margin-top: auto; padding-top: 0.7rem; }
 .glow-price b { font-size: 1.7rem; font-weight: 400; line-height: 1.2; color: var(--dark); }
 .glow-price s { color: var(--muted-ink); }
 .glow-match .btn { width: 100%; margin-top: 0.8rem; }
@@ -890,6 +898,7 @@ html[lang="ar"] .glow-title { line-height: 1.35; font-weight: 400; font-size: cl
 }
 @media (min-width: 960px) {
   .glow-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.6rem 1.8rem; margin-inline: 0; padding-inline: 0; overflow: visible; }
+  .glow-cards.is-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.6rem 1.3rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

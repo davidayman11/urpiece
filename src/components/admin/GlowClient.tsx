@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import GlowPools from "@/components/admin/GlowPools";
-import { PIECE_COUNTS, poolFilled, type GlowSettings } from "@/lib/glow/settings";
+import { MAX_CHOICES, PIECE_COUNTS, poolFilled, type GlowSettings } from "@/lib/glow/settings";
 import type { AdminGlowBundle, AdminGlowProduct } from "@/lib/glow/server";
 
 const field = "w-full border border-gray-200 rounded px-3 py-2 text-sm bg-white";
@@ -38,7 +38,7 @@ function Both({ id, label, en, ar, onEn, onAr, max = 300, long }: { id: string; 
   );
 }
 
-export default function GlowClient({ settings, products, bundles }: { settings: GlowSettings; products: AdminGlowProduct[]; bundles: AdminGlowBundle[] }) {
+export default function GlowClient({ settings, products, bundles, categories }: { settings: GlowSettings; products: AdminGlowProduct[]; bundles: AdminGlowBundle[]; categories: { id: string; name: string; nameAr: string | null }[] }) {
   const [form, setForm] = useState(settings);
   const [saved, setSaved] = useState(settings);
   const [limit, setLimit] = useState(String(settings.limit));
@@ -93,7 +93,7 @@ export default function GlowClient({ settings, products, bundles }: { settings: 
     <div className="max-w-4xl space-y-5 pb-24">
       <div>
         <h1 className="text-2xl font-semibold text-gray-800">Spin Your Glow Settings</h1>
-        <p className="text-sm text-gray-500 mt-1">Customers enter their email and budget, spin, and get 3 matches from the products you choose here.</p>
+        <p className="text-sm text-gray-500 mt-1">Customers enter their email and budget, spin, and get {form.choices === 1 ? "1 match" : `${form.choices} matches`} from the products you choose here.</p>
       </div>
 
       <section className="bg-white rounded-lg p-5 border border-gray-100 flex items-center justify-between gap-4">
@@ -107,14 +107,35 @@ export default function GlowClient({ settings, products, bundles }: { settings: 
       </section>
 
       <Card title="Products for each number of pieces" hint="Only what you choose here can come up. The site then keeps what is in stock, in the customer's color and within the budget.">
-        <GlowPools form={form} onChange={set} products={products} bundles={bundles} />
+        <GlowPools form={form} onChange={set} products={products} bundles={bundles} categories={categories} />
       </Card>
+
+      <section className="bg-white rounded-lg p-5 border border-gray-100 flex items-center justify-between gap-4">
+        <div>
+          <h2 className="font-medium text-gray-800 text-sm">Active discounts on spin matches: {form.offers ? "on" : "off"}</h2>
+          <p className="text-xs text-gray-500 mt-1">
+            {form.offers
+              ? "The automatic discounts you turn on in Discounts also apply to matches, on top of the \"For Myself\" discount."
+              : "Matches get none of the automatic discounts in Discounts (whole-store sale, order discounts, free gifts, buy 2 get 1 free, shipping discounts) and don't count toward them."}
+            {" "}A product&apos;s own sale price, free shipping and promo codes always work.
+          </p>
+        </div>
+        <Toggle on={form.offers} label="Active discounts apply to spin matches" onChange={(offers) => set({ offers })} />
+      </section>
 
       <Card title="Texts and limits" hint="The small texts (buttons, questions, messages) are in Site Text, under Spin Your Glow.">
         <Both id="glow-title" label="Title" max={80} en={form.title} ar={form.titleAr} onEn={(title) => set({ title })} onAr={(titleAr) => set({ titleAr })} />
         <Both id="glow-subtitle" label="Subtitle" en={form.subtitle} ar={form.subtitleAr} onEn={(subtitle) => set({ subtitle })} onAr={(subtitleAr) => set({ subtitleAr })} />
+        <p className="text-xs text-gray-500 !mt-1">{"{n}"} in the subtitle becomes the number of matches you choose here.</p>
         <Both id="glow-celebrate" label="Message after adding to the cart" en={form.celebrate} ar={form.celebrateAr} onEn={(celebrate) => set({ celebrate })} onAr={(celebrateAr) => set({ celebrateAr })} />
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid sm:grid-cols-3 gap-3">
+          <div>
+            <label className={small} htmlFor="glow-choices">Matches in each spin</label>
+            <select id="glow-choices" value={form.choices} onChange={(e) => set({ choices: Number(e.target.value) })} className={field}>
+              {Array.from({ length: MAX_CHOICES }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+            </select>
+            <p className="text-xs text-gray-500 mt-1">Fewer show when not enough products fit.</p>
+          </div>
           <div>
             <label className={small} htmlFor="glow-limit">Spins a day for each email</label>
             <input id="glow-limit" type="number" min={1} max={20} step={1} value={limit} onChange={(e) => { setLimit(e.target.value); setNote(null); }} className={field} />

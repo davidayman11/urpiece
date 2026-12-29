@@ -8,7 +8,7 @@ import GlowResults from "@/components/store/glow/GlowResults";
 import { Txt, useT } from "@/components/store/TextsProvider";
 import { goldBurst } from "@/components/store/glow/burst";
 import { currentState, useGlowStore } from "@/lib/store/glow";
-import { glowEmail, type GlowColor, type GlowPurpose, type GlowSettings, type PieceCount } from "@/lib/glow/settings";
+import { glowEmail, type GlowColor, type GlowPurpose, type GlowKind, type GlowSettings, type GlowType, type PieceCount } from "@/lib/glow/settings";
 import { formatPrice } from "@/lib/utils";
 import type { GlowState } from "@/lib/glow/server";
 
@@ -17,6 +17,8 @@ interface Props {
   pack: GlowSettings["pack"];
   /** the numbers of pieces that have something in their pool */
   pieces: PieceCount[];
+  /** the types to choose from for one piece (none = there is only one type, so it isn't asked) */
+  types: GlowKind[];
   range: GlowSettings["range"];
 }
 
@@ -32,7 +34,7 @@ function Choose<T extends string | number>({ name, legend, value, options, onCha
   return (
     <fieldset className="glow-ask">
       <legend><Txt k={legend} /></legend>
-      <div className="glow-seg">
+      <div className={`glow-seg ${options.length > 3 ? `is-many is-${options.length}` : ""}`}>
         {options.map((o) => (
           <label key={o.value}>
             <input type="radio" name={name} checked={value === o.value} onChange={() => onChange(o.value)} />
@@ -65,7 +67,7 @@ function useTimeLeft(until: number | null, skew: number, onDone: () => void) {
   return until === null ? null : left;
 }
 
-export default function GlowSpinner({ title, subtitle, limit, celebrate, pack, pieces, range }: Props) {
+export default function GlowSpinner({ title, subtitle, limit, celebrate, pack, pieces, types, range }: Props) {
   const t = useT();
   const { email, state: kept, skew, filters, to, setEmail, setState, setFilters, setTo, mark } = useGlowStore();
   const [now, setNow] = useState(0); // only moves when a new day starts
@@ -82,6 +84,8 @@ export default function GlowSpinner({ title, subtitle, limit, celebrate, pack, p
   const purpose: GlowPurpose = filters.purpose ?? "self";
   const count: PieceCount = filters.pieces && pieces.includes(filters.pieces) ? filters.pieces : pieces[0];
   const color: GlowColor = filters.color ?? "all";
+  const askType = count === 1 && types.length > 0;
+  const type: GlowType = askType && filters.type && (types as GlowType[]).includes(filters.type) ? filters.type : "all";
 
   const ask = (f: Parameters<typeof setFilters>[0]) => { setFilters(f); setMessage(""); };
 
@@ -129,7 +133,7 @@ export default function GlowSpinner({ title, subtitle, limit, celebrate, pack, p
     setThinking(1);
     const second = setTimeout(() => setThinking(2), THINK / 2);
     try {
-      const [res] = await Promise.all([post("/api/glow/spin", { email, budget, purpose, pieces: count, color }), wait(THINK)]);
+      const [res] = await Promise.all([post("/api/glow/spin", { email, budget, purpose, pieces: count, color, type }), wait(THINK)]);
       const d = await res.json().catch(() => ({}));
       if (d.state) setState(d.state);
       if (res.ok) {
@@ -225,6 +229,7 @@ export default function GlowSpinner({ title, subtitle, limit, celebrate, pack, p
                 <div className="glow-asks" inert={!!thinking}>
                   <Choose name="glow-purpose" legend="glow.purpose" value={purpose} onChange={(v) => ask({ purpose: v })} options={[{ value: "gift", text: "glow.purpose.gift" }, { value: "self", text: "glow.purpose.self" }]} />
                   <Choose name="glow-pieces" legend="glow.pieces" value={count} onChange={(v) => ask({ pieces: v })} options={pieces.map((n) => ({ value: n, text: `glow.pieces.${n}` }))} />
+                  {askType && <Choose name="glow-type" legend="glow.type" value={type} onChange={(v) => ask({ type: v })} options={[...types.filter((k) => k !== "other"), "all" as const, ...types.filter((k) => k === "other")].map((k) => ({ value: k, text: `glow.type.${k}` }))} />}
                   <Choose name="glow-color" legend="glow.color" value={color} onChange={(v) => ask({ color: v })} options={(["gold", "silver", "all"] as const).map((c) => ({ value: c, text: `glow.color.${c}`, dot: c }))} />
                 </div>
               )}

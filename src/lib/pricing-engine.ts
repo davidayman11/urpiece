@@ -70,6 +70,8 @@ export interface QuoteLine {
   /** a piece of a Spin Your Glow match (see matchKey). own = it has its own price, so it counts like any other product */
   match?: string;
   own?: boolean;
+  /** a Spin Your Glow match while the store's discounts don't count for matches: no offer touches it or counts it */
+  apart?: boolean;
   /** chosen packaging: each with the price that applies to this item (0 when its free-above rule is met) */
   packaging: { id: string; name: string; price: number; free: boolean }[];
   /** names joined for the customer / in English for the order, and the total per unit */
@@ -151,7 +153,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   const freeMin = settings?.freeShippingMin || 0;
   // the price on the product page: the product's own sale or the one on the whole store, whichever is better
   const storeSales = { own: salesEnabled, percent: storePercent(rules, now) };
-  const shopPriceOf = (v: { price: number; product: Parameters<typeof salesOf>[0] }) => bestSale(v.price, salesOf(v.product, storeSales, now)).price;
+  const shopPriceOf = (v: { price: number; product: Parameters<typeof salesOf>[0] }, sales = storeSales) => bestSale(v.price, salesOf(v.product, sales, now)).price;
 
   // ---- items
   if (!input.items.length) throw new QuoteError(tr("checkout.msg.cartEmpty"));
@@ -160,6 +162,8 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   type Item = QuoteItemInput & { pieces?: string[]; match?: Match };
   const spinIds = [...new Set(input.items.flatMap((i) => (typeof i.glow?.spin === "string" ? [i.glow.spin] : [])))];
   const [spins, glow] = spinIds.length ? await Promise.all([prisma.glowSpin.findMany({ where: { id: { in: spinIds } } }), loadGlow()]) : [[], null];
+  // unless the admin switched it on, the discounts of Admin > Discounts leave matches alone (Admin > Spin Your Glow)
+  const apart = (x: { match?: unknown }) => !!x.match && !glow?.offers;
   let matchNo = 0;
   const cart: Item[] = input.items.map((i) => {
     if (!i.glow) return i;
@@ -300,7 +304,8 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   const pickedGifts = [...new Set((input.giftVariantIds ?? []).filter((x) => typeof x === "string" && x))];
   const inCart = (variantId: string) => baseLines.filter((b) => b.v.id === variantId).reduce((s, b) => s + b.quantity, 0);
 
-  const unitOf = ({ v, fixedUnit, match }: BaseLine, sale: boolean) => glowUnit(fixedUnit !== undefined ? fixedUnit : sale ? shopPriceOf(v) : v.price, match?.percent ?? 0);
+  const unitOf = ({ v, fixedUnit, match }: BaseLine, sale: boolean) =>
+    glowUnit(fixedUnit !== undefined ? fixedUnit : sale ? shopPriceOf(v, apart({ match }) ? { ...storeSales, percent: 0 } : storeSales) : v.price, match?.percent ?? 0);
 
   const build = (o: Opts) => {
     const lines: QuoteLine[] = baseLines.map((base, at) => {
@@ -327,6 +332,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
       inventory: v.inventory,
       bundleName,
       match: match?.key,
+      apart: apart(base) || undefined,
       own: !bundleName || (!!match && fixedUnit === undefined),
       packaging: packaging.map((x) => ({ id: x.id, name: x.name, price: x.price, free: x.free })),
       packagingName: box ? box.name : packaging.length ? packaging.map((x) => x.name).join(", ") : undefined,
@@ -338,6 +344,12 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     let subtotal = round(lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0));
     const listSubtotal = round(lines.reduce((s, l) => s + l.listPrice * l.quantity, 0));
 
+    // what the offers look at: everything except matches they don't count for
+    const counted = lines.filter((l) => !l.apart);
+    const apartTotal = round(lines.reduce((s, l) => s + (l.apart ? l.unitPrice * l.quantity : 0), 0));
+    const itemCount = counted.reduce((s, l) => s + l.quantity, 0);
+    const forOffers = round(subtotal - apartTotal);
+
     let ruleDiscount = 0;
     let ruleName: string | null = null;
     let ruleNameEn: string | null = null;
@@ -345,18 +357,17 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     let giftWorth = 0;
     let giftNotWithPromo = false;
     let freeItem: Quote["freeItem"] = null;
-    if (o.rule) {
-      const itemCount = lines.reduce((s, l) => s + l.quantity, 0);
+    if (o.rule && itemCount > 0) {
       for (const r of activeRules) {
         if (r.type !== "PERCENT" && r.type !== "FIXED") continue;
-        if (subtotal < r.minAmount) continue;
+        if (forOffers < r.minAmount) continue;
         if (r.minItems > 0 && itemCount < r.minItems) continue; // e.g. "buy 5 pieces, get 25% off"
-        const d = Math.min(subtotal, r.type === "FIXED" ? r.value : (subtotal * r.value) / 100);
+        const d = Math.min(forOffers, r.type === "FIXED" ? r.value : (forOffers * r.value) / 100);
         if (d > ruleDiscount) { ruleDiscount = round(d); ruleName = L(input.lang ?? "en", r.name, r.nameAr); ruleNameEn = r.name; }
       }
       // free gifts: the offer with the highest requirement wins (one offer per order)
       const giftOffers = giftRules
-        .filter(({ r }) => subtotal >= r.minAmount && !(r.minItems > 0 && itemCount < r.minItems))
+        .filter(({ r }) => forOffers >= r.minAmount && !(r.minItems > 0 && itemCount < r.minItems))
         .sort((a, b) => b.r.minAmount - a.r.minAmount)
         .map(({ r, ids }) => ({ r, choices: ids.flatMap((id) => giftVariants.filter((x) => x.id === id && x.inventory >= inCart(id) + 1)) }))
         .filter((x) => x.choices.length > 0);
@@ -368,9 +379,9 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
       const grWorth = gr ? gr.choices.map((x) => x.price).sort((a, b) => b - a).slice(0, giftLimit).reduce((a, b) => a + b, 0) : 0;
       // "buy 2, get 1 free": the cheapest piece already in the cart is free (one per order). The number of products
       // counts the free one too. Bundles have their own price, so they don't count and are never the free piece.
-      const own = lines.filter((l) => l.own);
+      const own = counted.filter((l) => l.own);
       const ownCount = own.reduce((s, l) => s + l.quantity, 0);
-      const fr = activeRules.find((r) => r.type === "CHEAPEST" && subtotal >= r.minAmount && ownCount >= Math.max(2, r.minItems));
+      const fr = activeRules.find((r) => r.type === "CHEAPEST" && forOffers >= r.minAmount && ownCount >= Math.max(2, r.minItems));
       const cheapest = own.filter((l) => l.unitPrice > 0).sort((a, b) => a.unitPrice - b.unitPrice)[0];
       // never on top of the other order offers: the customer gets whichever is worth more
       if (fr && cheapest && cheapest.unitPrice > ruleDiscount + grWorth) {
@@ -417,11 +428,13 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     let shippingDiscount = 0;
     let shippingRuleName: string | null = null;
     let shippingRuleNameEn: string | null = null;
-    if (o.rule && !freeShippingApplied && cityFee > 0) {
-      const itemCount2 = lines.reduce((s, l) => s + (l.gift ? 0 : l.quantity), 0);
+    if (o.rule && itemCount > 0 && !freeShippingApplied && cityFee > 0) {
+      // (a promo code takes its share off the matches too)
+      const paid = subtotal - ruleDiscount;
+      const afterOffers = apartTotal > 0 && paid > 0 ? round((paid - apartTotal) * (after / paid)) : after;
       for (const r of activeRules) {
         if (r.type !== "SHIP_PERCENT" && r.type !== "SHIP_FIXED") continue;
-        if (after < r.minAmount || (r.minItems > 0 && itemCount2 < r.minItems)) continue;
+        if (afterOffers < r.minAmount || (r.minItems > 0 && itemCount < r.minItems)) continue;
         const d = round(Math.min(cityFee, r.type === "SHIP_FIXED" ? r.value : (cityFee * r.value) / 100));
         if (d > shippingDiscount) { shippingDiscount = d; shippingRuleName = L(input.lang ?? "en", r.name, r.nameAr); shippingRuleNameEn = r.name; }
       }
