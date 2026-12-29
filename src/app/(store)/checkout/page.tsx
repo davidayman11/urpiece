@@ -2,7 +2,7 @@
 
 import Rays from "@/components/store/Rays";
 import { useState, useEffect } from "react";
-import { useCartStore, toQuoteItems } from "@/lib/store/cart";
+import { useCartStore, toQuoteItems, freeRowOf, matchOf, type CartItem } from "@/lib/store/cart";
 import { givenGifts } from "@/lib/gift-options";
 import { GiftIcon, GiftPicker, giftLabel } from "@/components/store/GiftOffer";
 import { formatPrice } from "@/lib/utils";
@@ -195,13 +195,15 @@ export default function CheckoutPage() {
   const payNow = usingDeposit && dep ? dep.amount : finalTotal;
   const dueOnDelivery = usingDeposit && dep ? dep.balance : 0;
   // the free piece is listed at its usual price: it is taken off in its own line below the items
-  const unit = (i: { variantId: string; price: number }) => {
+  const unit = (i: CartItem) => {
+    if (i.glow) return matchOf(i, quote?.matches)?.price ?? i.price;
     const l = quote?.lines.find((x) => x.variantId === i.variantId && !x.bundleName && !x.gift);
     return l ? l.freeItemPrice ?? l.unitPrice : i.price;
   };
   const freeItem = quote?.freeItem ?? null;
-  const freeCartItem = freeItem ? items.find((i) => i.variantId === freeItem.variantId) : undefined;
-  const freeItemName = freeCartItem ? itemNames(freeCartItem, lang).product : freeItem?.productName;
+  const freeCartItem = freeItem ? freeRowOf(items, freeItem) : undefined;
+  const freePiece = freeCartItem?.glow?.pieces.find((p) => p.variantId === freeItem?.variantId);
+  const freeItemName = freePiece ? L(lang, freePiece.name, freePiece.nameAr) : freeCartItem ? itemNames(freeCartItem, lang).product : freeItem?.productName;
 
   // the free gifts picked in the cart. They can still be chosen or changed here
   const giftOffer = quote?.gift ?? null;
@@ -242,7 +244,7 @@ export default function CheckoutPage() {
       const fd = new FormData();
       Object.entries(form).forEach(([k, v]) => fd.append(k, v));
       fd.append("screenshot", screenshotFile);
-      fd.append("items", JSON.stringify(items));
+      fd.append("items", JSON.stringify(toQuoteItems(items)));
       fd.append("custom", JSON.stringify(customValues));
       if (customerNote.trim()) fd.append("customerNote", customerNote.trim());
       photos.forEach((p) => fd.append("photos", p.file));

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useCartStore, toQuoteItems } from "@/lib/store/cart";
+import { useCartStore, toQuoteItems, piecesIn, ownPiecesIn, freeRowOf } from "@/lib/store/cart";
 import type { Quote } from "@/lib/pricing-engine";
 import { formatPrice } from "@/lib/utils";
 import { givenGifts } from "@/lib/gift-options";
@@ -49,7 +49,7 @@ export default function CartPage() {
           const { gifts: had } = useCartStore.getState();
           const keep = q?.gift ? givenGifts({ ...q.gift, auto: false }, had).map((g) => g.variantId) : [];
           if (q && keep.length !== had.length) setGifts(keep);
-          if (q) setPrices(Object.fromEntries(q.lines.filter((l) => !l.bundleName && !l.gift).map((l) => [l.variantId, l.shopPrice])));
+          if (q) setPrices(Object.fromEntries(q.lines.filter((l) => !l.bundleName && !l.gift).map((l) => [l.variantId, l.shopPrice])), q.matches);
         })
         .catch(() => {
           if (cancelled) return;
@@ -81,14 +81,14 @@ export default function CartPage() {
 
   const cartTotal = total();
   // "buy N products, get X% off": tell the customer how close they are
-  const itemCount = items.reduce((n, i) => n + i.quantity, 0);
+  const itemCount = items.reduce((n, i) => n + piecesIn(i), 0);
   const off = (r: { type: string; value: number }) => (r.type === "FIXED" ? formatPrice(r.value) : `${r.value}%`);
   // percent / EGP discounts that need N products keep the original message; the rest (free gift, shipping discount,
   // amount-only discounts) get a "spend X more" message below
   const plain = hints.filter((r) => (r.type === "PERCENT" || r.type === "FIXED") && r.minItems > 0);
   const goals = hints.filter((r) => !((r.type === "PERCENT" || r.type === "FIXED") && r.minItems > 0));
   // bundles have their own price: they don't count for "cheapest item free"
-  const ownCount = items.reduce((n, i) => n + (i.bundleId ? 0 : i.quantity), 0);
+  const ownCount = items.reduce((n, i) => n + ownPiecesIn(i), 0);
   const missing = (r: { type: string; minItems: number }) => r.minItems - (r.type === "CHEAPEST" ? ownCount : itemCount);
   const need = (r: { type: string; minAmount: number; minItems: number }) => {
     const parts: string[] = [];
@@ -98,9 +98,10 @@ export default function CartPage() {
   };
   const reached = (r: { type: string; minAmount: number; minItems: number }) => cartTotal >= r.minAmount && missing(r) <= 0;
   // the piece that is free right now (only while the cart still qualifies)
-  const freeRow = freeItem && goals.some((r) => r.type === "CHEAPEST" && reached(r)) ? items.find((i) => !i.bundleId && i.variantId === freeItem.variantId) : undefined;
+  const freeRow = freeItem && goals.some((r) => r.type === "CHEAPEST" && reached(r)) ? freeRowOf(items, freeItem) : undefined;
   const freeAmount = freeRow && freeItem ? freeItem.amount : 0;
   const payTotal = cartTotal - freeAmount;
+  const pieceName = (i: (typeof items)[number], id?: string) => { const p = i.glow?.pieces.find((x) => x.variantId === id); return p ? L(lang, p.name, p.nameAr) : ""; };
   // the free gift offer this cart reached (only while it still qualifies), and the gifts the customer gets from it
   const giftGoal = goals.find((r) => r.type === "GIFT" && r.id === offer?.gift?.ruleId && reached(r));
   const giftOffer = giftGoal ? offer?.gift ?? null : null;
@@ -116,7 +117,7 @@ export default function CartPage() {
     const giftName = done ? given.map((g) => itemNames(g, lang).product).join(lang === "ar" ? "، " : ", ") : (lang === "ar" ? r.giftNameAr : null) || r.giftName || "";
     const off = r.type === "SHIP_FIXED" || r.type === "FIXED" ? formatPrice(r.value) : `${r.value}%`;
     if (r.type === "CHEAPEST") {
-      return done ? <Txt k="cart.summary.cheapestUnlocked" vars={{ product: freeRow ? itemNames(freeRow, lang).product : "" }} />
+      return done ? <Txt k="cart.summary.cheapestUnlocked" vars={{ product: freeRow?.glow ? pieceName(freeRow, freeItem?.variantId) : freeRow ? itemNames(freeRow, lang).product : "" }} />
         : <Txt k="cart.summary.addMoreForCheapest" vars={{ need: need(r) }} />;
     }
     const key = r.type === "GIFT" ? (done ? "cart.summary.giftUnlocked" : oneGift ? "cart.summary.addMoreForGift" : n > 1 ? "cart.gift.addMoreMany" : "cart.gift.addMoreOne")
@@ -154,7 +155,11 @@ export default function CartPage() {
               return (
                 <li key={item.id} className="flex gap-4 md:gap-6">
                   <div className="relative w-[5.8rem] md:w-32 aspect-[4/5] shrink-0 bg-[var(--cream-dark)] overflow-hidden">
-                    {item.image && <Image src={item.image} alt={n.product} fill sizes="128px" className="object-cover" />}
+                    {item.glow && item.glow.pieces.length > 1 ? (
+                      <span className={`glow-pics is-${item.glow.pieces.length}`}>
+                        {item.glow.pieces.map((p) => <span key={p.variantId}>{p.image && <Image src={p.image} alt={L(lang, p.name, p.nameAr)} fill sizes="128px" className="object-cover" />}</span>)}
+                      </span>
+                    ) : item.image && <Image src={item.image} alt={n.product} fill sizes="128px" className="object-cover" />}
                   </div>
                   <div className="flex-1 min-w-0 flex flex-col">
                     <div className="flex justify-between gap-3">
@@ -163,10 +168,11 @@ export default function CartPage() {
                     </div>
                     <p className="mt-1 text-[0.95rem] leading-snug text-[var(--muted-ink)]">
                       {item.bundleId && <span className="text-[var(--rose-ink)]"><Txt k="cart.item.bundle" />{n.variant ? " · " : ""}</span>}
+                      {item.glow && <span className="text-[var(--rose-ink)]"><Txt k="glow.cart.tag" />{item.glow.percent ? <>{" · "}<Txt k="glow.self.badge" vars={{ percent: item.glow.percent }} /></> : null}{n.variant ? " · " : ""}</span>}
                       {n.variant}
                     </p>
                     {item.quantity > 1 && <p className="text-[0.95rem] text-[var(--muted-ink)] tabular-nums">{formatPrice(item.price)}</p>}
-                    {item.id === freeRow?.id && <p className="text-[0.95rem] text-green-800"><Txt k={item.quantity > 1 ? "cart.item.freeOne" : "cart.item.free"} /></p>}
+                    {item.id === freeRow?.id && <p className="text-[0.95rem] text-green-800"><Txt k={piecesIn(item) > 1 ? "cart.item.freeOne" : "cart.item.free"} /></p>}
                     {item.packagingName && (
                       <p className="text-[0.95rem] text-[var(--muted-ink)]">
                         <Txt k="cart.summary.packaging" />: {lang === "ar" && item.packagingNameAr ? item.packagingNameAr : item.packagingName}

@@ -7,11 +7,12 @@ import { cartTexts } from "./cart";
 import { checkoutTexts } from "./checkout";
 import { accountTexts } from "./account";
 import { ordersTexts } from "./orders";
+import { glowTexts } from "./glow";
 
 /** Every text on the storefront that the admin can change. Add new texts to the file for their area. */
 export const TEXT_DEFS: TextDef[] = [
   ...chromeTexts, ...homeTexts, ...catalogTexts, ...productTexts,
-  ...cartTexts, ...checkoutTexts, ...accountTexts, ...ordersTexts,
+  ...cartTexts, ...checkoutTexts, ...accountTexts, ...ordersTexts, ...glowTexts,
 ];
 
 export const TEXT_DEFAULTS: Record<string, string> = Object.fromEntries(TEXT_DEFS.map((d) => [d.key, d.default]));

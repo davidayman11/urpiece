@@ -79,6 +79,10 @@ const SECTION_TYPES = [
     fields: ["countTo", "endsAt", "eyebrow", "heading", "body", "buttonText", "buttonUrl", "whenDone", "doneText", "bgColor", "textColor", "raysColor", "spacing"],
   },
   {
+    type: "glow", label: "Spin Your Glow (its texts and products are in Admin > Spin Your Glow)", page: "*",
+    fields: ["bgColor", "spacing", "font"],
+  },
+  {
     type: "recommended", label: "Recommended for you (suggestions from what the customer viewed / has in the cart)", page: "*",
     fields: ["eyebrow", "eyebrowColor", "heading", "headingColor", "spacing"],
   },
@@ -537,11 +541,12 @@ export default function PagesClient({
   const EXTRA_ONLY_PAGES = ["shop", "category", "bundles", "product", "cart"];
   const typesForPage = (slug: string) => [
     ...(EXTRA_ONLY_PAGES.includes(slug) ? [SECTION_TYPES.find((t) => t.type === "custom")!] : []),
-    ...SECTION_TYPES.filter((t) => t.page === slug && t.type !== "custom" && t.type !== "reviews" && t.type !== "recommended" && t.type !== "countdown"),
+    ...SECTION_TYPES.filter((t) => t.page === slug && t.type !== "custom" && t.type !== "reviews" && t.type !== "recommended" && t.type !== "countdown" && t.type !== "glow"),
     ...(["home", "about", "contact", ...EXTRA_ONLY_PAGES].includes(slug) ? [SECTION_TYPES.find((t) => t.type === "reviews")!] : []),
     // a scrolling strip can go on every page (on the home page it is already in the list)
     ...(slug !== "home" && slug !== "site" ? [SECTION_TYPES.find((t) => t.type === "marquee")!] : []),
     ...(slug !== "site" ? [SECTION_TYPES.find((t) => t.type === "countdown")!] : []),
+    ...(slug !== "site" ? [SECTION_TYPES.find((t) => t.type === "glow")!] : []),
     // "Recommended for you" can go on any page
     ...(slug !== "site" ? [SECTION_TYPES.find((t) => t.type === "recommended")!] : []),
     ...(EXTRA_ONLY_PAGES.includes(slug) ? [] : [SECTION_TYPES.find((t) => t.type === "custom")!]),

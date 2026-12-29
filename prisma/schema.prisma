@@ -430,6 +430,26 @@ model PaymentSettings {
   instructionsAr String?
 }
 
+/// "Spin Your Glow": one row for every spin. The settings and the product pools are in SiteSetting "glow".
+model GlowSpin {
+  id        String   @id @default(cuid())
+  /// who spun (small letters, without "+tag"), only used to count the spins of a day
+  email     String
+  /// the day in Egypt, like "2026-12-29", and the how-many-th spin of that day it is
+  day       String
+  number    Int
+  /// what was asked for: { budget, purpose, pieces, color, percent }
+  filters   String   @default("{}")
+  /// the matches: [{ v: variant ids, b?: bundle id, s?: bundle selections }]
+  results   String   @default("[]")
+  /// which of the matches have a heart (JSON list of their positions)
+  saved     String   @default("[]")
+  createdAt DateTime @default(now())
+
+  @@unique([email, day, number])
+  @@index([createdAt])
+}
+
 model VariantPreset {
   id        String   @id @default(cuid())
   name      String

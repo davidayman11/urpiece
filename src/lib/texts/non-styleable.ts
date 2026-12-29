@@ -4,6 +4,20 @@
  * The admin shows these without style controls. Generated after converting the storefront to <Txt>.
  */
 export const NON_STYLEABLE_KEYS: string[] = [
+  "glow.email.placeholder",
+  "glow.email.invalid",
+  "glow.budget.input",
+  "glow.budget.invalid",
+  "glow.save",
+  "glow.note.placeholder",
+  "glow.note.to",
+  "glow.toast.close",
+  "glow.time",
+  "glow.time.short",
+  "glow.none",
+  "glow.noneAll",
+  "glow.error",
+  "glow.msg.gone",
   "about.metaTitle",
   "account.addr.building",
   "account.addr.confirmDelete",

@@ -9,6 +9,8 @@ import { coverImage, parseImgs } from "@/lib/product-images";
 import { giftIdsOf, givenGifts, type GiftOffer } from "@/lib/gift-options";
 import { priceChosenPackaging } from "@/lib/packaging-price";
 import { TEXT_DEFAULTS, formatText, type TFunction } from "@/lib/texts";
+import { choicesOf, filtersOf, loadGlow, percentOf } from "@/lib/glow/server";
+import { cleanName, glowUnit } from "@/lib/glow/settings";
 
 /** A product offers a packaging option when its list is empty (= all) or contains it */
 function packagingOffered(raw: unknown, id: string): boolean {
@@ -30,7 +32,13 @@ export interface QuoteItemInput {
   packagingIds?: string[];
   /** older carts stored a single choice */
   packagingId?: string;
+  /** a match from Spin Your Glow: which spin, which of its matches, and the name for the gift card. The pieces and the
+      discount are read from the saved spin, never from the cart */
+  glow?: { spin: string; choice: number; to?: string };
 }
+
+/** What a match is called in Quote.matches */
+export const matchKey = (g: { spin: string; choice: number }) => `${g.spin}:${g.choice}`;
 
 export interface QuoteInput {
   items: QuoteItemInput[];
@@ -57,8 +65,11 @@ export interface QuoteLine {
   unitPrice: number;
   costPrice: number;
   inventory: number;
-  /** set when this line comes from a bundle */
+  /** set when this line comes from a bundle, or from a Spin Your Glow match */
   bundleName?: string;
+  /** a piece of a Spin Your Glow match (see matchKey). own = it has its own price, so it counts like any other product */
+  match?: string;
+  own?: boolean;
   /** chosen packaging: each with the price that applies to this item (0 when its free-above rule is met) */
   packaging: { id: string; name: string; price: number; free: boolean }[];
   /** names joined for the customer / in English for the order, and the total per unit */
@@ -114,7 +125,9 @@ export interface Quote {
   /** a free gift offer was reached, but it can't be used together with the promo code */
   giftNotWithPromo: boolean;
   /** the cheapest piece of the cart, free because of a "cheapest item free" discount (already taken off the subtotal) */
-  freeItem: { name: string; variantId: string; productName: string; variantName: string; amount: number } | null;
+  freeItem: { name: string; variantId: string; productName: string; variantName: string; amount: number; /** it is a piece of this Spin Your Glow match */ match?: string } | null;
+  /** what one of each Spin Your Glow match costs today, and the discount that is in it */
+  matches: Record<string, { price: number; percent: number }>;
   /** Human labels of the discounts that ended up applied */
   applied: string[];
 }
@@ -142,12 +155,31 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
 
   // ---- items
   if (!input.items.length) throw new QuoteError(tr("checkout.msg.cartEmpty"));
-  const plainIds = input.items.filter((i) => !i.bundleId).map((i) => i.variantId || "");
-  const bundleIds = [...new Set(input.items.filter((i) => i.bundleId).map((i) => i.bundleId as string))];
+  // a Spin Your Glow match becomes what it is made of: a bundle, or some pieces that belong together
+  type Match = { key: string; label: string; percent: number; pack?: { name: string; nameEn: string } };
+  type Item = QuoteItemInput & { pieces?: string[]; match?: Match };
+  const spinIds = [...new Set(input.items.flatMap((i) => (typeof i.glow?.spin === "string" ? [i.glow.spin] : [])))];
+  const [spins, glow] = spinIds.length ? await Promise.all([prisma.glowSpin.findMany({ where: { id: { in: spinIds } } }), loadGlow()]) : [[], null];
+  let matchNo = 0;
+  const cart: Item[] = input.items.map((i) => {
+    if (!i.glow) return i;
+    const row = spins.find((s) => s.id === i.glow!.spin);
+    const choice = row && choicesOf(row)[i.glow.choice];
+    if (!row || !choice || !glow) throw new QuoteError(tr("glow.msg.gone"));
+    const percent = percentOf(row);
+    const to = cleanName(i.glow.to);
+    const pack = filtersOf(row).purpose !== "gift" ? undefined : {
+      nameEn: [glow.pack.title, to && formatText(TEXT_DEFAULTS["glow.note.to"], { name: to })].filter(Boolean).join(" · "),
+      name: [L(input.lang ?? "en", glow.pack.title, glow.pack.titleAr), to && tr("glow.note.to", { name: to })].filter(Boolean).join(" · "),
+    };
+    return { quantity: i.quantity, bundleId: choice.b, selections: choice.s, pieces: choice.v, match: { key: matchKey(i.glow), label: `Spin Your Glow #${++matchNo}${percent > 0 ? `, ${percent}% off` : pack ? ", gift" : ""}`, percent, pack } };
+  });
+  const plainIds = cart.filter((i) => !i.bundleId).flatMap((i) => i.pieces ?? [i.variantId || ""]);
+  const bundleIds = [...new Set(cart.filter((i) => i.bundleId).map((i) => i.bundleId as string))];
   const bundles = bundleIds.length
     ? await prisma.bundle.findMany({ where: { id: { in: bundleIds }, isActive: true }, include: { items: { orderBy: { sortOrder: "asc" } } } })
     : [];
-  const bundleVariantIds = input.items.flatMap((i) =>
+  const bundleVariantIds = cart.flatMap((i) =>
     i.bundleId
       ? Object.values(i.selections || {}).concat(bundles.find((b) => b.id === i.bundleId)?.items.map((bi) => bi.variantId || "") || [])
       : []
@@ -158,16 +190,22 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   });
   const byId = new Map(variants.map((v) => [v.id, v]));
   type Pack = { id: string; name: string; nameEn: string; price: number; freeAbove: number | null };
-  type BaseLine = { v: (typeof variants)[number]; quantity: number; fixedUnit?: number; bundleName?: string; packs: Pack[] };
+  type BaseLine = { v: (typeof variants)[number]; quantity: number; fixedUnit?: number; bundleName?: string; packs: Pack[]; match?: Match };
   const idsOf = (i: QuoteItemInput) => {
     const raw = Array.isArray(i.packagingIds) ? i.packagingIds : i.packagingId ? [i.packagingId] : [];
     return [...new Set(raw.filter((x) => typeof x === "string" && x))];
   };
-  const packIds = [...new Set(input.items.filter((i) => !i.bundleId).flatMap(idsOf))];
+  const packIds = [...new Set(cart.filter((i) => !i.bundleId && !i.match).flatMap(idsOf))];
   const packs = packIds.length ? await prisma.packagingOption.findMany({ where: { id: { in: packIds }, isActive: true } }) : [];
   const baseLines: BaseLine[] = [];
-  for (const i of input.items) {
+  for (const i of cart) {
     const quantity = Math.max(1, Math.floor(Number(i.quantity) || 1));
+    if (i.match && !i.bundleId) {
+      const vs = (i.pieces ?? []).map((id) => byId.get(id));
+      if (!vs.length || vs.some((v) => !v || !v.isActive || !v.product.isActive)) throw new QuoteError(tr("glow.msg.gone"));
+      vs.forEach((v) => baseLines.push({ v: v!, quantity, bundleName: i.match!.label, packs: [], match: i.match }));
+      continue;
+    }
     if (!i.bundleId) {
       const v = byId.get(i.variantId || "");
       if (!v) throw new QuoteError(tr("checkout.msg.itemUnavailable"));
@@ -184,7 +222,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
       continue;
     }
     const bundle = bundles.find((b) => b.id === i.bundleId);
-    if (!bundle || bundle.items.length === 0) throw new QuoteError(tr("checkout.msg.bundleUnavailable"));
+    if (!bundle || bundle.items.length === 0) throw new QuoteError(tr(i.match ? "glow.msg.gone" : "checkout.msg.bundleUnavailable"));
     if (bundle.mode === "PICK") {
       // build-your-own: the customer chose some of the listed products; the price is the fixed bundle price
       const chosen = Object.entries(i.selections || {});
@@ -215,7 +253,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     const listTotal = parts.reduce((s2, v) => s2 + v.price, 0);
     const total = bundlePrice(bundle.priceType, bundle.priceValue, listTotal);
     const alloc = allocateBundle(parts.map((v) => v.price), total);
-    parts.forEach((v, idx) => baseLines.push({ v, quantity, fixedUnit: alloc[idx], bundleName: bundle.name, packs: [] }));
+    parts.forEach((v, idx) => baseLines.push({ v, quantity, fixedUnit: alloc[idx], bundleName: i.match ? `${bundle.name} (${i.match.label})` : bundle.name, packs: [], match: i.match }));
   }
 
   // ---- shipping city
@@ -262,9 +300,14 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   const pickedGifts = [...new Set((input.giftVariantIds ?? []).filter((x) => typeof x === "string" && x))];
   const inCart = (variantId: string) => baseLines.filter((b) => b.v.id === variantId).reduce((s, b) => s + b.quantity, 0);
 
+  const unitOf = ({ v, fixedUnit, match }: BaseLine, sale: boolean) => glowUnit(fixedUnit !== undefined ? fixedUnit : sale ? shopPriceOf(v) : v.price, match?.percent ?? 0);
+
   const build = (o: Opts) => {
-    const lines: QuoteLine[] = baseLines.map(({ v, quantity, fixedUnit, bundleName, packs: chosenPacks }) => {
-      const unitPrice = fixedUnit !== undefined ? fixedUnit : o.sale ? shopPriceOf(v) : v.price;
+    const lines: QuoteLine[] = baseLines.map((base, at) => {
+      const { v, quantity, fixedUnit, bundleName, packs: chosenPacks, match } = base;
+      const unitPrice = unitOf(base, o.sale);
+      // the gift box of a match goes on its first piece: one box for all of them
+      const box = match?.pack && baseLines[at - 1]?.match !== match ? match.pack : undefined;
       // free-above rule (same function the product page uses)
       const priced = priceChosenPackaging(chosenPacks, unitPrice);
       const packaging = chosenPacks.map((pk) => {
@@ -279,13 +322,15 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
       quantity,
       listPrice: v.price,
       unitPrice,
-      shopPrice: fixedUnit ?? shopPriceOf(v),
+      shopPrice: unitOf(base, true),
       costPrice: v.costPrice,
       inventory: v.inventory,
       bundleName,
+      match: match?.key,
+      own: !bundleName || (!!match && fixedUnit === undefined),
       packaging: packaging.map((x) => ({ id: x.id, name: x.name, price: x.price, free: x.free })),
-      packagingName: packaging.length ? packaging.map((x) => x.name).join(", ") : undefined,
-      packagingNameEn: packaging.length ? packaging.map((x) => (x.free ? `${x.nameEn} (free)` : x.nameEn)).join(", ") : undefined,
+      packagingName: box ? box.name : packaging.length ? packaging.map((x) => x.name).join(", ") : undefined,
+      packagingNameEn: box ? box.nameEn : packaging.length ? packaging.map((x) => (x.free ? `${x.nameEn} (free)` : x.nameEn)).join(", ") : undefined,
       packagingPrice: priced.total,
       };
     });
@@ -323,7 +368,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
       const grWorth = gr ? gr.choices.map((x) => x.price).sort((a, b) => b - a).slice(0, giftLimit).reduce((a, b) => a + b, 0) : 0;
       // "buy 2, get 1 free": the cheapest piece already in the cart is free (one per order). The number of products
       // counts the free one too. Bundles have their own price, so they don't count and are never the free piece.
-      const own = lines.filter((l) => !l.bundleName);
+      const own = lines.filter((l) => l.own);
       const ownCount = own.reduce((s, l) => s + l.quantity, 0);
       const fr = activeRules.find((r) => r.type === "CHEAPEST" && subtotal >= r.minAmount && ownCount >= Math.max(2, r.minItems));
       const cheapest = own.filter((l) => l.unitPrice > 0).sort((a, b) => a.unitPrice - b.unitPrice)[0];
@@ -334,7 +379,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
         lines.splice(lines.indexOf(cheapest), 1, ...(cheapest.quantity > 1 ? [{ ...cheapest, quantity: cheapest.quantity - 1 }] : []), freeLine);
         subtotal = round(subtotal - amount);
         ruleDiscount = 0; ruleName = null; ruleNameEn = null;
-        freeItem = { name: L(input.lang ?? "en", fr.name, fr.nameAr), variantId: cheapest.variantId, productName: cheapest.productName, variantName: cheapest.variantName, amount };
+        freeItem = { name: L(input.lang ?? "en", fr.name, fr.nameAr), variantId: cheapest.variantId, productName: cheapest.productName, variantName: cheapest.variantName, amount, match: cheapest.match };
       } else if (gr) {
         const options = gr.choices.map((x) => ({
           variantId: x.id, price: x.price, productName: x.product.name, productNameAr: x.product.nameAr ?? undefined, variantName: x.name, variantNameAr: x.nameAr ?? undefined,
@@ -424,8 +469,8 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   const applied: string[] = [];
   const saved = (pred: (l: QuoteLine) => boolean) =>
     round(r.lines.filter(pred).reduce((s, l) => s + (l.listPrice - (l.freeItemPrice ?? l.unitPrice)) * l.quantity, 0));
-  const saleSavings = opts.sale ? saved((l) => !l.bundleName && !l.gift) : 0;
-  const bundleSavings = saved((l) => !!l.bundleName && !l.gift);
+  const saleSavings = opts.sale ? saved((l) => !!l.own && !l.gift) : 0;
+  const bundleSavings = saved((l) => !l.own && !l.gift);
   if (bundleSavings > 0) applied.push("Bundle savings");
   if (saleSavings > 0) applied.push("Sale prices");
   if (r.ruleDiscount > 0 && r.ruleName) applied.push(r.ruleNameEn || r.ruleName);
@@ -434,6 +479,14 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   if (r.promoDiscount > 0 && promo) applied.push(`Promo ${promo.code}`);
   if (r.freeShippingApplied) applied.push("Free shipping");
   if (r.shippingDiscount > 0) applied.push(r.shippingRuleNameEn || "Shipping discount");
+
+  const matches: Quote["matches"] = {};
+  const counted = new Set<Match>(); // the same match can be in the cart twice (for two people)
+  for (const b of baseLines) {
+    if (!b.match || (matches[b.match.key] && !counted.has(b.match))) continue;
+    counted.add(b.match);
+    matches[b.match.key] = { percent: b.match.percent, price: round((matches[b.match.key]?.price ?? 0) + unitOf(b, opts.sale)) };
+  }
 
   // ---- deposit: matched on the order amount WITHOUT shipping (after discounts)
   const orderAmount = round(r.subtotal - r.ruleDiscount - r.promoDiscount);
@@ -477,6 +530,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     gift: r.gift,
     giftNotWithPromo: r.giftNotWithPromo,
     freeItem: r.freeItem,
+    matches,
     applied,
   };
 }

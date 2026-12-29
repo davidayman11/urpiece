@@ -18,6 +18,7 @@ const NAV = [
   { label: "Packaging", href: "/admin/packaging", icon: "📦" },
   { label: "Carts", href: "/admin/carts", icon: "🛒" },
   { label: "Pages & Sections", href: "/admin/pages", icon: "🖼" },
+  { label: "Spin Your Glow", href: "/admin/glow", icon: "✨" },
   { label: "Popups", href: "/admin/popups", icon: "💬" },
   { label: "Shipping", href: "/admin/shipping", icon: "🚚" },
   { label: "Discounts", href: "/admin/discounts", icon: "💰" },

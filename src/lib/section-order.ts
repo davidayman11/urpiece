@@ -38,7 +38,7 @@ export function defaultOrder<T extends Sec>(sections: T[]): T[] {
     byType("marquee").filter((s) => (parseJson<Record<string, string>>(s.content, {}).position || "hero") === pos);
   const out = [
     ...first("hero"), ...strips("hero"), ...byType("countdown"),
-    ...first("categories"), ...strips("categories"),
+    ...first("categories"), ...strips("categories"), ...first("glow"),
     ...first("featured"), ...first("bundles"), ...strips("featured"),
     ...first("editorial"), ...first("banner"),
     ...byType("custom"), ...byType("reviews"), ...byType("recommended"), ...strips("bottom"),

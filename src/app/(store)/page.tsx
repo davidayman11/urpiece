@@ -13,6 +13,7 @@ import MarqueeStrip from "@/components/store/sections/MarqueeStrip";
 import EditorialSection from "@/components/store/sections/EditorialSection";
 import ReviewsSection from "@/components/store/sections/ReviewsSection";
 import CountdownSection from "@/components/store/sections/CountdownSection";
+import GlowSection from "@/components/store/sections/GlowSection";
 import CustomSection from "@/components/store/sections/CustomSection";
 import FontScope from "@/components/store/sections/FontScope";
 import SectionLists from "@/components/store/sections/SectionLists";
@@ -164,6 +165,7 @@ export default async function HomePage() {
         case "banner": return <BannerSection key={s.id} content={c} />;
         case "custom": return <CustomSection key={s.id} content={c} />;
         case "countdown": return <CountdownSection key={s.id} content={c} />;
+        case "glow": return <GlowSection key={s.id} content={c} />;
         case "reviews": return <ReviewsSection key={s.id} content={c} />;
         case "recommended": return <RecommendedSection key={s.id} content={c} />;
         default: return null;
@@ -206,6 +208,10 @@ export default async function HomePage() {
       <SectionLists section={categoriesSection} />
 
       {strips("categories")}
+
+      {sections.filter((s) => s.type === "glow").slice(0, 1).map((s) => (
+        <Fragment key={s.id}>{F(s, <GlowSection content={parseJson<Record<string, string>>(s.content, {})} />)}<SectionLists section={s} /></Fragment>
+      ))}
 
       {featuredSection && featured.length > 0 && F(featuredSection,
         <FeaturedProducts

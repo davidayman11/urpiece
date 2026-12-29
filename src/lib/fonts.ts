@@ -90,6 +90,7 @@ export const FONT_AREAS: FontArea[] = [
   { key: "editorial", label: "Home — picture + text section", hint: "" },
   { key: "strip", label: "Scrolling strip", hint: "The moving line with small icons" },
   { key: "countdown", label: "Countdown timer", hint: "The time left until an offer ends" },
+  { key: "glow", label: "Spin Your Glow", hint: "The matchmaker: budget, spins and matches" },
   { key: "reviews", label: "Customer reviews photos", hint: "The scrolling strip of review photos" },
   { key: "shop", label: "Shop page", hint: "Product list and filters" },
   { key: "product", label: "Product page", hint: "Title, price, description, boxes below" },
