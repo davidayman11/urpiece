@@ -174,6 +174,15 @@ export async function glowState(email: string, s: GlowSettings): Promise<GlowSta
   return { used: Math.min(today.length, s.limit), limit: s.limit, resetAt: nextShopDay(now), now, spins: await show(rows.filter((r) => r.day === day || parseJson<number[]>(r.saved, []).length > 0), s) };
 }
 
+/** Someone who used the spin: how often, and when (ms) */
+export interface GlowPerson { email: string; spins: number; first: number; last: number }
+
+/** Every email that made at least one spin, the newest first */
+export async function glowEmails(): Promise<GlowPerson[]> {
+  const rows = await prisma.glowSpin.groupBy({ by: ["email"], _count: { _all: true }, _min: { createdAt: true }, _max: { createdAt: true } });
+  return rows.map((r) => ({ email: r.email, spins: r._count._all, first: +(r._min.createdAt ?? 0), last: +(r._max.createdAt ?? 0) })).sort((a, b) => b.last - a.last);
+}
+
 export type SpinResult = { ok: true; state: GlowState; id: string } | { ok: false; why: "limit"; state: GlowState } | { ok: false; why: "none"; /** the lowest price for this number of pieces in this colour (null = nothing in stock) */ low: number | null };
 
 /** One spin. It only counts when there is something to show. */

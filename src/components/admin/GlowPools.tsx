@@ -128,7 +128,7 @@ export default function GlowPools({ form, onChange, products, bundles, categorie
             <h3 className="text-sm font-medium text-gray-800">Your own combinations</h3>
             {!making && <button type="button" onClick={() => { setMaking([]); setOnly(""); }} className="text-xs bg-[#A8975E] text-white px-3 py-2 rounded hover:bg-[#8A7A4A] shrink-0">+ Make a combination</button>}
           </div>
-          <p className="text-xs text-gray-500 mt-0.5">{pieces(n)} that you matched yourself. They come up more often.</p>
+          <p className="text-xs text-gray-500 mt-0.5">Only if you want {n} separate products to come up together. Each combination is 1 match.</p>
           {making && (
             <div className="mt-3 rounded border border-[#A8975E] p-3">
               <p className="text-sm text-gray-800">Tick {n} products in the list below ({making.length} of {n}).</p>
@@ -164,7 +164,7 @@ export default function GlowPools({ form, onChange, products, bundles, categorie
       {ready.length > 0 && (
         <div>
           <h3 className="text-sm font-medium text-gray-800">Your bundles with {pieces(n).toLowerCase()}</h3>
-          <p className="text-xs text-gray-500 mt-0.5">A bundle keeps its own price.</p>
+          <p className="text-xs text-gray-500 mt-0.5">Each bundle you select is 1 match, with its own price.</p>
           <ul className="mt-2 divide-y divide-gray-50 border border-gray-200 rounded">
             {ready.map((b) => {
               const on = pool.bundles.includes(b.id);
@@ -185,10 +185,10 @@ export default function GlowPools({ form, onChange, products, bundles, categorie
 
       <div>
         <div className="flex items-baseline justify-between gap-3">
-          <h3 className="text-sm font-medium text-gray-800">{making ? "Choose the pieces of the combination" : n === 1 ? "Products" : `Products the site may put together, ${n} at a time`}</h3>
+          <h3 className="text-sm font-medium text-gray-800">{making ? "Choose the pieces of the combination" : "Products"}</h3>
           {!making && <span className="text-xs text-gray-600 shrink-0">{pool.products.length} selected</span>}
         </div>
-        {n > 1 && !making && <p className="text-xs text-gray-500 mt-0.5">Leave this empty if you only want your own combinations and bundles.</p>}
+        {!making && <p className="text-xs text-gray-500 mt-0.5">Each product you select is 1 match.{n > 1 && ` Select products that already have ${n} pieces in them, like your sets. The site never joins products by itself.`}</p>}
         <div className="mt-2 flex flex-wrap gap-2">
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by product name" aria-label="Search by product name" className="flex-1 min-w-44 border border-gray-200 rounded px-3 py-2 text-sm" />
           <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Category" className="border border-gray-200 rounded px-3 py-2 text-sm bg-white">

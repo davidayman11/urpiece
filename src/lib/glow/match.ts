@@ -53,7 +53,7 @@ function usable(p: GlowProduct | undefined, color: GlowColor, colors: Record<str
   return p.variants.filter((v) => v.stock > 0 && (color === "all" || metalOf(p, v, colors) === color)).sort((a, b) => a[by] - b[by]);
 }
 
-interface Candidate { choice: GlowChoice; products: string[]; total: number; /** made by hand in the admin */ ready: boolean; kinds: number }
+interface Candidate { choice: GlowChoice; products: string[]; total: number }
 const keyOf = (products: string[]) => [...products].sort().join();
 const sum = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100;
 
@@ -65,7 +65,7 @@ function readyMade(pool: GlowPool, n: PieceCount, color: GlowColor, stock: GlowS
     if (set.length !== n || lists.some((l) => !l.length)) continue;
     let parts = lists.map((l) => l[Math.floor(rand() * l.length)]);
     if (sum(parts.map((v) => v.price)) > budget) parts = lists.map((l) => l[0]);
-    out.push({ choice: { v: parts.map((v) => v.id) }, products: set, total: sum(parts.map((v) => v.price)), ready: true, kinds: n });
+    out.push({ choice: { v: parts.map((v) => v.id) }, products: set, total: sum(parts.map((v) => v.price)) });
   }
   for (const id of pool.bundles) {
     const b = stock.bundles.get(id);
@@ -77,54 +77,36 @@ function readyMade(pool: GlowPool, n: PieceCount, color: GlowColor, stock: GlowS
     if (priced(parts) > budget) parts = lists.map((l) => l[0]);
     out.push({
       choice: { v: parts.map((v) => v.id), b: b.id, s: Object.fromEntries(b.items.map((it, i) => [it.id, parts[i].id])) },
-      products: b.items.map((it) => it.productId), total: priced(parts), ready: true, kinds: n,
+      products: b.items.map((it) => it.productId), total: priced(parts),
     });
   }
   return out;
 }
 
-/** every way to take n of these */
-function* groups<T>(list: T[], n: number, from = 0): Generator<T[]> {
-  if (n === 0) { yield []; return; }
-  for (let i = from; i <= list.length - n; i++) for (const rest of groups(list, n - 1, i + 1)) yield [list[i], ...rest];
-}
-const shuffle = <T,>(list: T[], rand: () => number) => {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  return a;
-};
-
-/** The products ticked in a pool, put together n at a time */
-function putTogether(pool: GlowPool, n: PieceCount, color: GlowColor, stock: GlowStock, budget: number, rand: () => number): Candidate[] {
-  const all = pool.products
-    .map((id) => ({ p: stock.products.get(id)!, vs: usable(stock.products.get(id), color, stock.colors) }))
-    .filter((x) => x.vs.length > 0 && x.vs[0].price <= budget)
-    .sort((a, b) => a.vs[0].price - b.vs[0].price);
-  // a big pool has thousands of combinations: the cheapest pieces (so a small budget always finds what there is) and some others
-  const from = n === 1 || all.length <= 40 ? all : [...all.slice(0, 15), ...shuffle(all.slice(15), rand).slice(0, 25)];
-  const out: Candidate[] = [];
-  for (const g of groups(from, n)) {
-    let parts = g.map((x) => x.vs[Math.floor(rand() * x.vs.length)]);
-    if (sum(parts.map((v) => v.price)) > budget) parts = g.map((x) => x.vs[0]);
-    const total = sum(parts.map((v) => v.price));
-    if (total <= budget) out.push({ choice: { v: parts.map((v) => v.id) }, products: g.map((x) => x.p.id), total, ready: false, kinds: new Set(g.map((x) => x.p.category)).size });
-  }
-  return out;
+/** The products ticked in a pool. Each one is a match of its own: a set of 2 or 3 pieces is already one product */
+function singles(pool: GlowPool, color: GlowColor, stock: GlowStock, budget: number, rand: () => number): Candidate[] {
+  return pool.products.flatMap((id) => {
+    const fits = usable(stock.products.get(id), color, stock.colors).filter((v) => v.price <= budget);
+    if (!fits.length) return [];
+    const v = fits[Math.floor(rand() * fits.length)];
+    return [{ choice: { v: [v.id] }, products: [id], total: v.price }];
+  });
 }
 
 export interface MatchInput { pool: GlowPool; pieces: PieceCount; color: GlowColor; budget: number; stock: GlowStock; /** matches this person already saw today (product ids of each) */ seen?: string[][]; /** how many matches */ want?: number; rand?: () => number }
 
 /**
- * The matches of one spin (as many as the admin wants, if there are that many) from the pool, in stock, in the colour and within the budget. The ones made by hand and the ones
- * that make good use of the budget come up more often, with some luck in it, so every spin is different.
+ * The matches of one spin (as many as the admin wants, if there are that many) from the pool, in stock, in the colour and within the budget.
+ * Everything selected in the pool is one match: a product, a bundle or a combination. The ones that make good use of the budget come up
+ * more often, with some luck in it, so every spin is different.
  */
 export function matchChoices({ pool, pieces, color, budget, stock, seen = [], want = 3, rand = Math.random }: MatchInput): GlowChoice[] {
   const made = readyMade(pool, pieces, color, stock, budget, rand).filter((c) => c.total <= budget);
   const taken = new Set<string>();
-  const all = [...made, ...putTogether(pool, pieces, color, stock, budget, rand)].filter((c) => { const k = keyOf(c.products); return !taken.has(k) && !!taken.add(k); });
+  const all = [...made, ...singles(pool, color, stock, budget, rand)].filter((c) => { const k = keyOf(c.products); return !taken.has(k) && !!taken.add(k); });
   const old = new Set(seen.map(keyOf));
   const most = Math.max(1, ...all.map((c) => c.total));
-  const left = all.map((c) => ({ c, score: rand() + 1.2 * (c.total / most) + (c.ready ? 0.5 : 0) + 0.4 * (c.kinds - 1) - (old.has(keyOf(c.products)) ? 20 : 0) }));
+  const left = all.map((c) => ({ c, score: rand() + 1.2 * (c.total / most) - (old.has(keyOf(c.products)) ? 20 : 0) }));
   const out: GlowChoice[] = [];
   while (out.length < want && left.length > 0) {
     let best = 0;
@@ -140,14 +122,12 @@ export function matchChoices({ pool, pieces, color, budget, stock, seen = [], wa
 /** What a pool can give in a colour: how many different matches, and the lowest price (null = none) */
 export function poolFacts(pool: GlowPool, pieces: PieceCount, color: GlowColor, stock: GlowStock): { count: number; low: number | null; high: number } {
   const made = readyMade(pool, pieces, color, stock, 0, () => 0); // budget 0 = always the cheapest options
-  const singles = pool.products.map((id) => usable(stock.products.get(id), color, stock.colors)).filter((v) => v.length > 0);
-  const cheap = singles.map((v) => v[0].price).sort((a, b) => a - b);
-  const dear = singles.map((v) => v[v.length - 1].price).sort((a, b) => b - a);
-  let ways = cheap.length >= pieces ? 1 : 0;
-  for (let i = 0; i < pieces && ways; i++) ways = (ways * (cheap.length - i)) / (i + 1);
-  const lows = [...made.map((c) => c.total), ...(ways ? [sum(cheap.slice(0, pieces))] : [])];
-  // a combination made by hand from ticked products is the same match
-  const ticked = new Set(pool.products.filter((id) => usable(stock.products.get(id), color, stock.colors).length > 0));
-  const extra = new Set(made.filter((c) => !c.products.every((id) => ticked.has(id))).map((c) => keyOf(c.products))).size;
-  return { count: Math.round(ways) + extra, low: lows.length ? Math.min(...lows) : null, high: Math.max(0, ...made.map((c) => c.total), ways ? sum(dear.slice(0, pieces)) : 0) };
+  const own = pool.products.flatMap((id) => { const vs = usable(stock.products.get(id), color, stock.colors); return vs.length ? [{ id, low: vs[0].price, high: vs[vs.length - 1].price }] : []; });
+  const lows = [...made.map((c) => c.total), ...own.map((x) => x.low)];
+  return {
+    // a bundle and a combination of the same products are the same match
+    count: new Set([...made.map((c) => keyOf(c.products)), ...own.map((x) => x.id)]).size,
+    low: lows.length ? Math.min(...lows) : null,
+    high: Math.max(0, ...made.map((c) => c.total), ...own.map((x) => x.high)),
+  };
 }

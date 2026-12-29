@@ -12,11 +12,11 @@ export const GLOW_KINDS: GlowKind[] = ["necklace", "bracelet", "ring", "other"];
 /** how many matches one spin can show at most */
 export const MAX_CHOICES = 6;
 
-/** What can come up when a customer asks for this many pieces. Nothing outside it is ever shown. */
+/** What can come up when a customer asks for this many pieces. Nothing outside it is ever shown, and each thing in it is one match. */
 export interface GlowPool {
-  /** products (for 2 or 3 pieces: the site puts these together) */
+  /** products (for 2 or 3 pieces: sets that are sold as one product) */
   products: string[];
-  /** combinations made in the admin: lists of product ids */
+  /** combinations made in the admin: lists of product ids that come up together */
   sets: string[][];
   /** ready-made bundles with exactly this many pieces */
   bundles: string[];

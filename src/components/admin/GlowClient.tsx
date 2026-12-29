@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import GlowEmails from "@/components/admin/GlowEmails";
 import GlowPools from "@/components/admin/GlowPools";
 import { MAX_CHOICES, PIECE_COUNTS, poolFilled, type GlowSettings } from "@/lib/glow/settings";
-import type { AdminGlowBundle, AdminGlowProduct } from "@/lib/glow/server";
+import type { AdminGlowBundle, AdminGlowProduct, GlowPerson } from "@/lib/glow/server";
 
 const field = "w-full border border-gray-200 rounded px-3 py-2 text-sm bg-white";
 const small = "text-xs text-gray-500 mb-1 block";
@@ -38,7 +39,8 @@ function Both({ id, label, en, ar, onEn, onAr, max = 300, long }: { id: string; 
   );
 }
 
-export default function GlowClient({ settings, products, bundles, categories }: { settings: GlowSettings; products: AdminGlowProduct[]; bundles: AdminGlowBundle[]; categories: { id: string; name: string; nameAr: string | null }[] }) {
+export default function GlowClient({ settings, people, products, bundles, categories }: { settings: GlowSettings; people: GlowPerson[]; products: AdminGlowProduct[]; bundles: AdminGlowBundle[]; categories: { id: string; name: string; nameAr: string | null }[] }) {
+  const [tab, setTab] = useState<"settings" | "emails">("settings");
   const [form, setForm] = useState(settings);
   const [saved, setSaved] = useState(settings);
   const [limit, setLimit] = useState(String(settings.limit));
@@ -95,6 +97,17 @@ export default function GlowClient({ settings, products, bundles, categories }: 
         <h1 className="text-2xl font-semibold text-gray-800">Spin Your Glow Settings</h1>
         <p className="text-sm text-gray-500 mt-1">Customers enter their email and budget, spin, and get {form.choices === 1 ? "1 match" : `${form.choices} matches`} from the products you choose here.</p>
       </div>
+
+      <div role="tablist" aria-label="Spin Your Glow" className="flex gap-6 border-b border-gray-200">
+        {([["settings", "Settings"], ["emails", `Emails (${people.length.toLocaleString("en")})`]] as const).map(([id, text]) => (
+          <button key={id} type="button" role="tab" id={`glow-${id}-tab`} aria-selected={tab === id} aria-controls={`glow-${id}`} onClick={() => setTab(id)} className={`-mb-px border-b-2 px-1 py-2.5 text-sm ${tab === id ? "border-[#A8975E] text-gray-900 font-medium" : "border-transparent text-gray-500 hover:text-gray-800"}`}>{text}</button>
+        ))}
+      </div>
+
+      {tab === "emails" && <div role="tabpanel" id="glow-emails" aria-labelledby="glow-emails-tab"><GlowEmails people={people} /></div>}
+
+      {/* stays on the page while the emails are open, so nothing that was typed is lost */}
+      <div role="tabpanel" id="glow-settings" aria-labelledby="glow-settings-tab" hidden={tab !== "settings"} className="space-y-5">
 
       <section className="bg-white rounded-lg p-5 border border-gray-100 flex items-center justify-between gap-4">
         <div>
@@ -176,7 +189,9 @@ export default function GlowClient({ settings, products, bundles, categories }: 
         </div>
       </Card>
 
-      <div className="fixed bottom-0 inset-x-0 lg:left-60 z-30 bg-white border-t border-gray-200 px-5 py-3 flex items-center justify-end gap-4">
+      </div>
+
+      <div hidden={tab !== "settings" && !dirty} className="fixed bottom-0 inset-x-0 lg:left-60 z-30 bg-white border-t border-gray-200 px-5 py-3 flex items-center justify-end gap-4">
         <p role="status" className={`text-sm ${note ? (note.ok ? "text-green-700" : "text-red-600") : "text-gray-500"}`}>{note?.text ?? (dirty ? "You have changes that are not saved." : "")}</p>
         <button type="button" onClick={save} disabled={saving || uploading || !dirty} className="px-6 py-2 text-sm bg-[#A8975E] text-white rounded hover:bg-[#8A7A4A] disabled:opacity-60 shrink-0">{saving ? "Saving..." : "Save"}</button>
       </div>
