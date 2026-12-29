@@ -4,6 +4,7 @@ const PAGES = [
   { label: "Home", value: "/" },
   { label: "Shop (all pieces)", value: "/shop" },
   { label: "Bundles page", value: "/bundles" },
+  { label: "Spin Your Glow page", value: "/spin" },
   { label: "About", value: "/about" },
   { label: "Contact", value: "/contact" },
   { label: "My Orders", value: "/orders" },

@@ -61,6 +61,8 @@ export const glowTexts: TextDef[] = [
   { key: "glow.none", group: G, label: "Spin — Nothing fits ({amount} = lowest price)", default: "Nothing fits this budget yet. For this choice, matches start at {amount}. This spin was not counted." },
   { key: "glow.noneAll", group: G, label: "Spin — Nothing in stock for this choice", default: "We have nothing in stock for this choice right now. Try another choice. This spin was not counted." },
   { key: "glow.error", group: G, label: "Spin — Something went wrong", default: "That didn't work. Please check your connection and try again." },
+  { key: "glow.closed.title", group: G, label: "Spin — Its own page while it is turned off — heading", default: "The spin is closed right now" },
+  { key: "glow.closed.text", group: G, label: "Spin — Its own page while it is turned off — text", default: "Please come back soon. In the meantime, have a look at our pieces." },
   { key: "glow.cart.tag", group: G, label: "Spin — Cart — tag on a match", default: "Spin Your Glow" },
   { key: "glow.cart.apart", group: G, label: "Spin — Cart — matches don't count for the store's offers", default: "The pieces from your spin have their own price, so they don't count toward our other offers." },
   { key: "glow.msg.gone", group: G, label: "Spin — Cart and checkout — a match that can't be bought any more", default: "One of your Spin Your Glow matches is no longer available. Please remove it from your cart." },

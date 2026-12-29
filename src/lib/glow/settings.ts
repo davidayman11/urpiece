@@ -129,6 +129,8 @@ export function normalizeGlow(raw: unknown): GlowSettings {
 
 /** Is there anything in this pool? */
 export const poolFilled = (p: GlowPool) => p.products.length + p.sets.length + p.bundles.length > 0;
+/** Can customers use it: it is turned on and there is something to spin for */
+export const glowOpen = (s: GlowSettings) => s.on && PIECE_COUNTS.some((n) => poolFilled(s.pools[n]));
 
 /** One piece of a match after the "For Myself" discount (the shop and the order use the same line) */
 export const glowUnit = (price: number, percent: number) => (percent > 0 ? Math.round(price * (100 - percent)) / 100 : price);

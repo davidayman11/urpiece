@@ -1,6 +1,9 @@
 import type { Lang } from "@/lib/lang";
 import { stripRich } from "@/lib/rich";
 import { getLinkTargets, type LinkTargets } from "@/lib/link-targets";
+import { loadGlow } from "@/lib/glow/server";
+import { glowOpen } from "@/lib/glow/settings";
+import { L } from "@/lib/localize";
 import { getTextRows, getTexts } from "@/lib/texts/server";
 import { parseMenuLinks, type MenuLink } from "@/lib/menu-links";
 
@@ -29,10 +32,14 @@ export async function defaultMenuLinks(targets: LinkTargets): Promise<MenuLink[]
 export async function getMenuLinks(raw: string | undefined, lang: Lang): Promise<{ href: string; label: string }[]> {
   const saved = parseMenuLinks(raw);
   if (saved?.length === 0) return [];
-  const [targets, texts] = await Promise.all([getLinkTargets({ withBundles: !!saved?.some((l) => l.url.startsWith("/bundle/")) }), getTexts(lang)]);
+  const [targets, texts, glow] = await Promise.all([
+    getLinkTargets({ withBundles: !!saved?.some((l) => l.url.startsWith("/bundle/")) }), getTexts(lang),
+    saved?.some((l) => l.url === "/spin") ? loadGlow() : null, // its name is the title the admin gave it
+  ]);
   const links = saved ?? (await defaultMenuLinks(targets));
   const known = [...targets.collections, ...targets.bundles];
   return links.flatMap(({ url, label, label_ar }) => {
+    if (url === "/spin") return glow && glowOpen(glow) ? [{ href: url, label: (lang === "ar" && label_ar.trim()) || label.trim() || L(lang, glow.title, glow.titleAr) }] : [];
     const page = PAGE_NAMES[url], target = known.find((k) => k.value === url);
     if (!page && !target?.live) return [];
     const name = target?.label ?? texts[page]; // the page names are already in the visitor's language

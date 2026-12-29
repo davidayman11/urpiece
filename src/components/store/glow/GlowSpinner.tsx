@@ -20,6 +20,8 @@ interface Props {
   /** the types to choose from for one piece (none = there is only one type, so it isn't asked) */
   types: GlowKind[];
   range: GlowSettings["range"];
+  /** on its own page the title is the h1 */
+  page?: boolean;
 }
 
 const RAYS = 72;
@@ -67,7 +69,8 @@ function useTimeLeft(until: number | null, skew: number, onDone: () => void) {
   return until === null ? null : left;
 }
 
-export default function GlowSpinner({ title, subtitle, limit, celebrate, pack, pieces, types, range }: Props) {
+export default function GlowSpinner({ title, subtitle, limit, celebrate, pack, pieces, types, range, page }: Props) {
+  const Title = page ? "h1" : "h2";
   const t = useT();
   const { email, state: kept, skew, filters, to, setEmail, setState, setFilters, setTo, mark } = useGlowStore();
   const [now, setNow] = useState(0); // only moves when a new day starts
@@ -163,7 +166,7 @@ export default function GlowSpinner({ title, subtitle, limit, celebrate, pack, p
     <div className="glow-in">
       <div className="glow-head">
         <div>
-          <h2 className="font-serif glow-title">{title.split(/(\p{Extended_Pictographic}\uFE0F?)/u).map((x, i) => (i % 2 ? <span key={i} className="glow-emoji">{x}</span> : x))}</h2>
+          <Title className="font-serif glow-title">{title.split(/(\p{Extended_Pictographic}\uFE0F?)/u).map((x, i) => (i % 2 ? <span key={i} className="glow-emoji">{x}</span> : x))}</Title>
           <p className="glow-sub">{subtitle}</p>
         </div>
         <p className="glow-left">

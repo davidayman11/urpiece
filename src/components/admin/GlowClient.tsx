@@ -39,7 +39,7 @@ function Both({ id, label, en, ar, onEn, onAr, max = 300, long }: { id: string; 
   );
 }
 
-export default function GlowClient({ settings, people, products, bundles, categories }: { settings: GlowSettings; people: GlowPerson[]; products: AdminGlowProduct[]; bundles: AdminGlowBundle[]; categories: { id: string; name: string; nameAr: string | null }[] }) {
+export default function GlowClient({ settings, people, link, products, bundles, categories }: { settings: GlowSettings; people: GlowPerson[]; /** the address of its own page */ link: string; products: AdminGlowProduct[]; bundles: AdminGlowBundle[]; categories: { id: string; name: string; nameAr: string | null }[] }) {
   const [tab, setTab] = useState<"settings" | "emails">("settings");
   const [form, setForm] = useState(settings);
   const [saved, setSaved] = useState(settings);
@@ -47,6 +47,7 @@ export default function GlowClient({ settings, people, products, bundles, catego
   const [percent, setPercent] = useState(String(settings.percent));
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   const whole: GlowSettings = { ...form, limit: Number(limit), percent: Number(percent) };
@@ -91,6 +92,12 @@ export default function GlowClient({ settings, people, products, bundles, catego
     setUploading(false);
   };
 
+  const copyLink = async () => {
+    try { await navigator.clipboard.writeText(link); } catch { return; }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
   return (
     <div className="max-w-4xl space-y-5 pb-24">
       <div>
@@ -118,6 +125,15 @@ export default function GlowClient({ settings, people, products, bundles, catego
         </div>
         <Toggle on={form.on} label="Show Spin Your Glow on the site" onChange={(on) => (on && !filled ? setNote({ ok: false, text: "Choose products for at least one pool first." }) : set({ on }))} />
       </section>
+
+      <Card title="Its own page, to share" hint="Anyone who opens this link goes straight to the spin. You can also choose it for buttons and the phone menu in Pages & Sections, as Spin Your Glow page.">
+        <div className="flex flex-wrap items-center gap-2">
+          <input readOnly value={link} aria-label="Link to the spin" dir="ltr" onFocus={(e) => e.currentTarget.select()} className="basis-full sm:basis-0 grow min-w-0 border border-gray-200 rounded px-3 py-2 text-sm bg-gray-50 text-gray-800" />
+          <button type="button" onClick={copyLink} className="grow sm:grow-0 px-4 py-2 text-sm bg-[#A8975E] text-white rounded hover:bg-[#8A7A4A]">{copied ? "Copied ✓" : "Copy link"}</button>
+          <a href={link} target="_blank" rel="noopener noreferrer" className="grow sm:grow-0 px-4 py-2 text-sm text-center text-gray-700 border border-gray-200 rounded hover:bg-gray-50">Open</a>
+        </div>
+        <p className="text-xs text-gray-500">{saved.on ? "To have the spin only on this page, hide its section on the home page in Pages & Sections." : "The spin is off now, so this page says it is closed. Turn it on above and save before you share the link."}</p>
+      </Card>
 
       <Card title="Products for each number of pieces" hint="Only what you choose here can come up. The site then keeps what is in stock, in the customer's color and within the budget.">
         <GlowPools form={form} onChange={set} products={products} bundles={bundles} categories={categories} />

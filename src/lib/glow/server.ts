@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { parseJson } from "@/lib/utils";
 import { bestSale, salesOf, storePercent, type StoreSales } from "@/lib/pricing";
@@ -25,10 +26,11 @@ export interface GlowChoiceView {
 export interface GlowSpinView extends SavedFilters { id: string; number: number; today: boolean; choices: GlowChoiceView[] }
 export interface GlowState { used: number; limit: number; /** when new spins unlock, and the server's clock now */ resetAt: number; now: number; spins: GlowSpinView[] }
 
-export async function loadGlow(): Promise<GlowSettings> {
+/** The saved settings (read once for a page, however many parts of it need them) */
+export const loadGlow = cache(async (): Promise<GlowSettings> => {
   const row = await prisma.siteSetting.findUnique({ where: { key: GLOW_KEY } });
   return normalizeGlow(parseJson<unknown>(row?.value || "{}", {}));
-}
+});
 
 /** offers = does the sale on the whole store count for matches? */
 async function storeSales(offers: boolean): Promise<StoreSales> {
