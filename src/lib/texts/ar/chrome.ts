@@ -8,6 +8,8 @@ export const arChrome: Record<string, string> = {
   "nav.menu.about": "من نحن",
   "nav.menu.contact": "تواصل معنا",
   "nav.menu.orders": "طلباتي",
+  "nav.more": "المزيد",
+  "nav.newTab": "يفتح في نافذة جديدة",
   "nav.account": "حسابي",
   "nav.signIn": "تسجيل الدخول",
   "nav.greeting": "أهلاً، {name}",

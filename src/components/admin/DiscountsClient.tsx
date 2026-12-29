@@ -139,6 +139,7 @@ export default function DiscountsClient({
       {/* Stacking */}
       <div className={card}>
         <h2 className="font-medium text-gray-700 text-sm">How discounts combine</h2>
+        <p className="text-xs text-gray-500">Every price with a discount in it is rounded down to the nearest EGP 5, everywhere on the site (523.65 becomes 520).</p>
         {([
           ["STACK", "Customers can use more than one discount at once", "Every discount that applies is added together (sale prices + order discount + promo code + free shipping)."],
           ["ONE", "Only one discount — the best one", "If several apply, the customer automatically gets whichever saves them the most, and the others are skipped."],

@@ -131,6 +131,7 @@ export const NON_STYLEABLE_KEYS: string[] = [
   "nav.cart",
   "nav.closeMenu",
   "nav.greeting",
+  "nav.newTab",
   "nav.openMenu",
   "orders.list.metaTitle",
   "reviews.close",

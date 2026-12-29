@@ -66,7 +66,7 @@ interface CartStore {
   addItem: (item: Omit<CartItem, "id">) => void;
   removeItem: (id: string) => void;
   updateQty: (id: string, qty: number) => void;
-  /** today's prices by variant (a sale can start or end while a piece waits in the cart) */
+  /** today's prices by variant, and by bundleKey for bundles (a sale can start or end while a piece waits in the cart) */
   setPrices: (prices: Record<string, number>, matches?: Matches) => void;
   clearCart: () => void;
   total: () => number;
@@ -120,7 +120,7 @@ export const useCartStore = create<CartStore>()(
         const now = (i: CartItem): CartItem => {
           const m = matchOf(i, matches);
           if (i.glow) return m ? { ...i, price: m.price, glow: { ...i.glow, percent: m.percent } } : i;
-          return i.bundleId || prices[i.variantId] === undefined ? i : { ...i, price: prices[i.variantId] };
+          return prices[i.variantId] === undefined ? i : { ...i, price: prices[i.variantId] };
         };
         const stale = (i: CartItem) => { const n = now(i); return n.price !== i.price || (n.glow?.percent ?? 0) !== (i.glow?.percent ?? 0); };
         // every set() saves the whole cart: only do it for a real change, or an old tab overwrites what was added in another one

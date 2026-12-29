@@ -14,6 +14,8 @@ export const chromeTexts: TextDef[] = [
   { key: "nav.menu.about", group: M, label: "Menu — About link", default: "About" },
   { key: "nav.menu.contact", group: M, label: "Menu — Contact link", default: "Contact" },
   { key: "nav.menu.orders", group: M, label: "Menu — My Orders link", default: "My Orders" },
+  { key: "nav.more", group: M, label: "Menu bar on a computer — button for the links that don't fit", default: "More" },
+  { key: "nav.newTab", group: M, label: "Link that opens in a new tab — screen reader label", default: "opens in a new tab" },
   { key: "nav.account", group: M, label: "Account icon — label when signed in", default: "My account" },
   { key: "nav.signIn", group: M, label: "Sign in (icon label and drawer link)", default: "Sign in" },
   { key: "nav.greeting", group: M, label: "Account icon tooltip when signed in ({name} = first name)", default: "Hi, {name}" },

@@ -95,6 +95,9 @@ export default function GlowSpinner({ title, subtitle, limit, celebrate, pack, p
   const [thinking, setThinking] = useState<0 | 1 | 2>(0);
   const [message, setMessage] = useState("");
   const [open, setOpen] = useState<string | null>(null); // the spin that is shown below
+  const [fresh, setFresh] = useState<string | null>(null); // the spin that just finished, until what it unlocked was celebrated
+  const [won, setWon] = useState(""); // the same news for screen readers
+  const celebrated = useCallback(() => setFresh(null), []);
   const results = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLInputElement>(null);
 
@@ -133,6 +136,7 @@ export default function GlowSpinner({ title, subtitle, limit, celebrate, pack, p
     if (thinking || out) return;
     if (budget < 1) { setMessage(t("glow.budget.invalid")); box.current?.focus(); return; }
     setMessage("");
+    setWon("");
     setThinking(1);
     const second = setTimeout(() => setThinking(2), THINK / 2);
     try {
@@ -141,6 +145,10 @@ export default function GlowSpinner({ title, subtitle, limit, celebrate, pack, p
       if (d.state) setState(d.state);
       if (res.ok) {
         setOpen(d.id);
+        setFresh(d.id);
+        const done = (d.state as GlowState).spins.find((s) => s.id === d.id);
+        if (done?.purpose === "gift") setWon(t("glow.won.gift"));
+        else if (done?.percent) setWon(t("glow.won.self", { percent: done.percent }));
         // let the matches be drawn, then bring them into view
         requestAnimationFrame(() => requestAnimationFrame(() => { results.current?.scrollIntoView({ block: "start" }); results.current?.focus({ preventScroll: true }); }));
       } else if (d.error === "none") setMessage(d.low ? t("glow.none", { amount: formatPrice(d.low) }) : t("glow.noneAll"));
@@ -155,6 +163,7 @@ export default function GlowSpinner({ title, subtitle, limit, celebrate, pack, p
   const celebrateFrom = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
     goldBurst(r.left + r.width / 2, r.top);
+    setWon("");
     setParty((n) => n + 1);
   };
   useEffect(() => { if (!party) return; const timer = setTimeout(() => setParty(0), 7000); return () => clearTimeout(timer); }, [party]);
@@ -246,11 +255,11 @@ export default function GlowSpinner({ title, subtitle, limit, celebrate, pack, p
 
       {email && state && state.spins.length > 0 && (
         <div ref={results} tabIndex={-1} className="glow-results">
-          <GlowResults email={email} state={state} open={open} onOpen={setOpen} onMark={mark} pack={pack} to={to} onTo={setTo} onAdded={celebrateFrom} />
+          <GlowResults email={email} state={state} open={open} onOpen={setOpen} fresh={fresh} onCelebrated={celebrated} onMark={mark} pack={pack} to={to} onTo={setTo} onAdded={celebrateFrom} />
         </div>
       )}
 
-      <p className="sr-only" aria-live="polite">{party > 0 ? celebrate : ""}</p>
+      <p className="sr-only" aria-live="polite">{party > 0 ? celebrate : won}</p>
       {party > 0 && createPortal(
         <div data-font-area="glow" className="glow-toast" key={party}>
           <p className="font-serif" aria-hidden="true">{celebrate}</p>

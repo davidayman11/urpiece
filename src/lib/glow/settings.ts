@@ -1,3 +1,6 @@
+import { allocateBundle } from "@/lib/bundles";
+import { salePrice } from "@/lib/pricing";
+
 /** "Spin Your Glow": what the admin decides (Admin > Spin Your Glow). Kept as JSON in SiteSetting "glow". */
 
 export type Metal = "gold" | "silver" | "mixed";
@@ -132,8 +135,12 @@ export const poolFilled = (p: GlowPool) => p.products.length + p.sets.length + p
 /** Can customers use it: it is turned on and there is something to spin for */
 export const glowOpen = (s: GlowSettings) => s.on && PIECE_COUNTS.some((n) => poolFilled(s.pools[n]));
 
-/** One piece of a match after the "For Myself" discount (the shop and the order use the same line) */
-export const glowUnit = (price: number, percent: number) => (percent > 0 ? Math.round(price * (100 - percent)) / 100 : price);
+/**
+ * What the pieces of a match cost after the "For Myself" discount (the shop and the order use the same line).
+ * The price of the whole match is rounded down (523.65 -> 520), then shared between its pieces.
+ */
+export const glowUnits = (prices: number[], percent: number): number[] =>
+  percent > 0 ? allocateBundle(prices, salePrice(prices.reduce((a, b) => a + b, 0), percent)) : prices;
 
 /**
  * The email as the spins are counted: small letters, and "sara+2@…" or "s.ara@gmail.com" are the same person as

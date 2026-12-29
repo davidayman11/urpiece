@@ -6,7 +6,7 @@ import { allocateBundle, bundlePrice } from "@/lib/bundles";
 import { coverImage, parseImgs } from "@/lib/product-images";
 import { nextShopDay, shopDay } from "./day";
 import { autoMetal, matchChoices, metalIn, poolFacts, type GlowBundle, type GlowChoice, type GlowProduct, type GlowStock, isKindOf, kindsOf, onlyType } from "./match";
-import { GLOW_DAYS, GLOW_KEY, GLOW_KINDS, PIECE_COUNTS, glowUnit, normalizeGlow, type GlowColor, type GlowKind, type GlowPurpose, type GlowSettings, type GlowType, type PieceCount } from "./settings";
+import { GLOW_DAYS, GLOW_KEY, GLOW_KINDS, PIECE_COUNTS, glowUnits, normalizeGlow, type GlowColor, type GlowKind, type GlowPurpose, type GlowSettings, type GlowType, type PieceCount } from "./settings";
 import type { GlowSpin, Prisma } from "@prisma/client";
 
 export interface GlowFilters { budget: number; purpose: GlowPurpose; pieces: PieceCount; color: GlowColor; /** only asked for one piece */ type: GlowType }
@@ -149,7 +149,7 @@ async function show(rows: GlowSpin[], s: GlowSettings): Promise<GlowSpinView[]> 
         const b = c.b ? bundles.find((x) => x.id === c.b) : undefined;
         if (vs.length !== c.v.length || (c.b && !b)) return []; // a product or bundle that was deleted
         const list = vs.reduce((sum, v) => sum + v.price, 0);
-        // the same sums as the order (pricing-engine.ts), piece by piece
+        // the same sums as the order (pricing-engine.ts)
         const units = b ? allocateBundle(vs.map((v) => v.price), bundlePrice(b.priceType, b.priceValue, list)) : vs.map((v) => bestSale(v.price, salesOf(v.product, store)).price);
         const add = (xs: number[]) => Math.round(xs.reduce((x, y) => x + y, 0) * 100) / 100;
         return [{
@@ -159,7 +159,7 @@ async function show(rows: GlowSpin[], s: GlowSettings): Promise<GlowSpinView[]> 
             option: v.product.variants.filter((x) => x.isActive).length > 1 ? v.name.trim() : "", optionAr: v.nameAr ?? undefined,
             image: parseImgs(v.images)[0] || coverImage(v.product.images, v.product.variants), href: `/product/${v.product.slug}`,
           })),
-          list: add([list]), total: add(units), pay: add(units.map((u) => glowUnit(u, percent))),
+          list: add([list]), total: add(units), pay: add(glowUnits(units, percent)),
           soldOut: vs.some((v) => !v.isActive || !v.product.isActive || v.inventory < c.v.filter((id) => id === v.id).length), saved: saved.includes(i),
         }];
       }),

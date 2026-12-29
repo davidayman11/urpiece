@@ -14,6 +14,8 @@ import type { Lang } from "@/lib/lang";
 import { cx } from "@/lib/localize";
 import { parseJson } from "@/lib/utils";
 import { getMenuLinks } from "@/lib/menu-links-server";
+import { getHeaderItems } from "@/lib/header-links-server";
+import { DEFAULT_ITEMS } from "@/lib/header-links";
 import CartSync from "@/components/store/CartSync";
 
 export const dynamic = "force-dynamic";
@@ -53,10 +55,11 @@ async function getAnnouncement(lang: Lang) {
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   const settings = getSiteSettings();
-  const [tagline, collections, announcement, customer, bundleCount, texts, fonts, payment] = await Promise.all([
+  const [tagline, collections, links, announcement, customer, texts, fonts, payment] = await Promise.all([
     settings.then((s) => cx(s, "tagline", lang)),
     settings.then((s) => getMenuLinks(s.menuLinks, lang).catch(() => [])), // a menu without its extra links is better than no page
-    getAnnouncement(lang), getCustomer(), prisma.bundle.count({ where: { isActive: true } }), getTexts(lang), getFontSettings(),
+    getHeaderItems(lang).catch(() => DEFAULT_ITEMS),
+    getAnnouncement(lang), getCustomer(), getTexts(lang), getFontSettings(),
     prisma.paymentSettings.findFirst({ select: { freeShippingMin: true } }),
   ]);
   // Fonts chosen in Admin > Fonts / Site Text: CSS for the sections + one Google Fonts link for the extra fonts
@@ -72,7 +75,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       {fontCss && <style dangerouslySetInnerHTML={{ __html: fontCss }} />}
     <div style={{ "--announce-h": announcement ? `${ANNOUNCEMENT_HEIGHT}px` : "0px" } as React.CSSProperties}>
       {announcement && <AnnouncementBar {...announcement} />}
-      <Navbar tagline={tagline} collections={collections} customerName={customer?.name || ""} hasBundles={bundleCount > 0} freeMin={payment?.freeShippingMin || 0} />
+      <Navbar links={links} tagline={tagline} collections={collections} customerName={customer?.name || ""} freeMin={payment?.freeShippingMin || 0} />
       <main className="min-h-screen" style={{ paddingTop: "var(--announce-h)" }}>{children}</main>
       <Footer />
       <PopupManager />

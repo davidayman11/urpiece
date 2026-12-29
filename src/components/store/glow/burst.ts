@@ -1,7 +1,7 @@
 const COLORS = ["#A8975E", "#C4B07A", "#DDD0A6", "#F1E3B8", "#FFFFFF"];
 
-/** The celebration: a burst of fine gold, champagne and white rays from the button. Nothing for people who turned motion off. */
-export function goldBurst(x: number, y: number) {
+/** The celebration: a burst of fine gold, champagne and white rays from a point. size 1 = the big one. Nothing for people who turned motion off. */
+export function goldBurst(x: number, y: number, size = 1) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
@@ -14,8 +14,8 @@ export function goldBurst(x: number, y: number) {
   document.body.appendChild(canvas);
   ctx.scale(dpr, dpr);
 
-  const lift = Math.min(1.25, Math.max(0.75, h / 800));
-  const bits = Array.from({ length: w < 600 ? 80 : 120 }, (_, i) => {
+  const lift = Math.min(1.25, Math.max(0.75, h / 800)) * Math.sqrt(size);
+  const bits = Array.from({ length: Math.round((w < 600 ? 80 : 120) * size) }, (_, i) => {
     const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.5;
     const v = (460 + Math.random() * 820) * lift;
     return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, turn: Math.random() * 6.3, spin: (Math.random() - 0.5) * 9, dot: i % 4 === 0, size: 0.7 + Math.random() * 0.6, color: COLORS[i % COLORS.length] };

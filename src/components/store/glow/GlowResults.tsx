@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import Rays from "@/components/store/Rays";
 import { GiftIcon } from "@/components/store/GiftOffer";
+import { goldBurst } from "@/components/store/glow/burst";
 import { Txt, useLang, useT } from "@/components/store/TextsProvider";
 import { cleanName, type GlowSettings } from "@/lib/glow/settings";
 import { L } from "@/lib/localize";
@@ -14,6 +15,8 @@ import type { GlowChoiceView, GlowSpinView, GlowState } from "@/lib/glow/server"
 
 interface Props {
   email: string; state: GlowState; open: string | null; onOpen: (tab: string) => void;
+  /** the spin that just finished: what it unlocked is celebrated once */
+  fresh: string | null; onCelebrated: () => void;
   onMark: (spin: string, choice: number, on: boolean) => void;
   pack: GlowSettings["pack"]; to: string; onTo: (to: string) => void;
   /** something went into the cart: the button it came from */
@@ -21,7 +24,7 @@ interface Props {
 }
 
 /** The matches of every spin of today, one tab each, and a tab with the ones that have a heart */
-export default function GlowResults({ email, state, open, onOpen, onMark, pack, to, onTo, onAdded }: Props) {
+export default function GlowResults({ email, state, open, onOpen, fresh, onCelebrated, onMark, pack, to, onTo, onAdded }: Props) {
   const lang = useLang();
   const t = useT();
   const today = state.spins.filter((s) => s.today);
@@ -70,6 +73,8 @@ export default function GlowResults({ email, state, open, onOpen, onMark, pack, 
           </p>
         )}
 
+        {spin && spin.choices.length > 0 && (spin.purpose === "gift" || spin.percent > 0) && <Unlocked spin={spin} fresh={fresh === spin.id} onCelebrated={onCelebrated} />}
+
         {gift && (
           <div className={`glow-pack ${pack.image ? "has-photo" : ""}`}>
             {pack.image && <span className="glow-pack-photo"><Image src={pack.image} alt="" fill sizes="(min-width: 768px) 220px, 38vw" className="object-cover" /></span>}
@@ -101,6 +106,35 @@ export default function GlowResults({ email, state, open, onOpen, onMark, pack, 
         {spin && spin.choices.length > 0 && spin.choices.length < spin.want && <p className="glow-empty"><Txt k="glow.fewer" /></p>}
       </div>
     </>
+  );
+}
+
+/** What this spin unlocked: the discount, or the gift packaging */
+function Unlocked({ spin, fresh, onCelebrated }: { spin: GlowSpinView; fresh: boolean; onCelebrated: () => void }) {
+  const ribbon = useRef<HTMLSpanElement>(null);
+  const [shine, setShine] = useState(false);
+  useEffect(() => {
+    if (!fresh) return;
+    // the page is still scrolling to the matches: wait until the ribbon stands still
+    let frame = 0, last = NaN, still = 0;
+    const start = performance.now();
+    const look = () => {
+      const r = ribbon.current?.getBoundingClientRect();
+      if (!r) return;
+      still = Math.abs(r.top - last) < 1 ? still + 1 : 0;
+      last = r.top;
+      if (still < 5 && performance.now() - start < 2000) { frame = requestAnimationFrame(look); return; }
+      if (r.top < window.innerHeight && r.bottom > 0) goldBurst(r.left + r.width / 2, r.top + r.height / 2, 0.45);
+      setShine(true);
+      onCelebrated();
+    };
+    frame = requestAnimationFrame(look);
+    return () => cancelAnimationFrame(frame);
+  }, [fresh, onCelebrated]);
+  return (
+    <p className={`glow-won ${shine ? "is-fresh" : ""}`}>
+      <span ref={ribbon} className="font-serif">{spin.purpose === "gift" ? <Txt k="glow.won.gift" /> : <Txt k="glow.won.self" vars={{ percent: spin.percent }} />}</span>
+    </p>
   );
 }
 

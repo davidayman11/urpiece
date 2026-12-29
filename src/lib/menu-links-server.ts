@@ -5,13 +5,10 @@ import { loadGlow } from "@/lib/glow/server";
 import { glowOpen } from "@/lib/glow/settings";
 import { L } from "@/lib/localize";
 import { getTextRows, getTexts } from "@/lib/texts/server";
+import { PAGE_NAMES } from "@/lib/header-links";
 import { parseMenuLinks, type MenuLink } from "@/lib/menu-links";
 
 const FIRST = ["necklaces", "earrings", "rings", "bracelets"];
-const PAGE_NAMES: Record<string, string> = {
-  "/": "nav.menu.home", "/shop": "nav.menu.shop", "/bundles": "nav.menu.bundles",
-  "/about": "nav.menu.about", "/contact": "nav.menu.contact", "/orders": "nav.menu.orders",
-};
 
 /**
  * The menu before the admin changes it: the four links it always had, with the words typed for them in Site Text.

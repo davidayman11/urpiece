@@ -32,6 +32,8 @@ export const arGlow: Record<string, string> = {
   "glow.think.all": "نختار لكِ القطعة الأنسب…",
   "glow.think.budget": "ننسّق القطع حسب ميزانيتكِ…",
   "glow.result.title": "اختياراتنا لكِ",
+  "glow.won.self": "حصلتِ على خصم {percent}% على اختياركِ! ✨",
+  "glow.won.gift": "حصلتِ على تغليف فاخر مجاني! 🎁",
   "glow.tab": "لفّة {n}",
   "glow.tab.saved": "المفضلة",
   "glow.saved.empty": "اضغطي على القلب في أي اختيار لحفظه هنا.",

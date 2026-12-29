@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
-import { bestSale, salesOf, storePercent } from "@/lib/pricing";
+import { bestSale, floorDiscount, salesOf, storePercent } from "@/lib/pricing";
 import { loadShipping, findFee } from "@/lib/shipping";
-import { bundlePrice, allocateBundle } from "@/lib/bundles";
+import { bundleKey, bundlePrice, allocateBundle } from "@/lib/bundles";
 import type { PromoCode } from "@prisma/client";
 import type { Lang } from "@/lib/lang";
 import { L } from "@/lib/localize";
@@ -10,7 +10,7 @@ import { giftIdsOf, givenGifts, type GiftOffer } from "@/lib/gift-options";
 import { priceChosenPackaging } from "@/lib/packaging-price";
 import { TEXT_DEFAULTS, formatText, type TFunction } from "@/lib/texts";
 import { choicesOf, filtersOf, loadGlow, percentOf } from "@/lib/glow/server";
-import { cleanName, glowUnit } from "@/lib/glow/settings";
+import { cleanName, glowUnits } from "@/lib/glow/settings";
 
 /** A product offers a packaging option when its list is empty (= all) or contains it */
 function packagingOffered(raw: unknown, id: string): boolean {
@@ -130,6 +130,8 @@ export interface Quote {
   freeItem: { name: string; variantId: string; productName: string; variantName: string; amount: number; /** it is a piece of this Spin Your Glow match */ match?: string } | null;
   /** what one of each Spin Your Glow match costs today, and the discount that is in it */
   matches: Record<string, { price: number; percent: number }>;
+  /** what one of each bundle in the cart costs today (see bundleKey) */
+  bundles: Record<string, number>;
   /** Human labels of the discounts that ended up applied */
   applied: string[];
 }
@@ -202,6 +204,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   const packIds = [...new Set(cart.filter((i) => !i.bundleId && !i.match).flatMap(idsOf))];
   const packs = packIds.length ? await prisma.packagingOption.findMany({ where: { id: { in: packIds }, isActive: true } }) : [];
   const baseLines: BaseLine[] = [];
+  const bundlePrices: Quote["bundles"] = {};
   for (const i of cart) {
     const quantity = Math.max(1, Math.floor(Number(i.quantity) || 1));
     if (i.match && !i.bundleId) {
@@ -243,6 +246,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
       });
       const listTotalPick = picked.reduce((s2, v) => s2 + v.price, 0);
       const totalPick = bundlePrice("FIXED", bundle.priceValue, listTotalPick);
+      bundlePrices[bundleKey(bundle.id, i.selections)] = totalPick;
       const allocPick = allocateBundle(picked.map((v) => v.price), totalPick);
       picked.forEach((v, idx) => baseLines.push({ v, quantity, fixedUnit: allocPick[idx], bundleName: bundle.name, packs: [] }));
       continue;
@@ -256,6 +260,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     });
     const listTotal = parts.reduce((s2, v) => s2 + v.price, 0);
     const total = bundlePrice(bundle.priceType, bundle.priceValue, listTotal);
+    if (!i.match) bundlePrices[bundleKey(bundle.id, i.selections)] = total;
     const alloc = allocateBundle(parts.map((v) => v.price), total);
     parts.forEach((v, idx) => baseLines.push({ v, quantity, fixedUnit: alloc[idx], bundleName: i.match ? `${bundle.name} (${i.match.label})` : bundle.name, packs: [], match: i.match }));
   }
@@ -304,13 +309,23 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
   const pickedGifts = [...new Set((input.giftVariantIds ?? []).filter((x) => typeof x === "string" && x))];
   const inCart = (variantId: string) => baseLines.filter((b) => b.v.id === variantId).reduce((s, b) => s + b.quantity, 0);
 
-  const unitOf = ({ v, fixedUnit, match }: BaseLine, sale: boolean) =>
-    glowUnit(fixedUnit !== undefined ? fixedUnit : sale ? shopPriceOf(v, apart({ match }) ? { ...storeSales, percent: 0 } : storeSales) : v.price, match?.percent ?? 0);
+  /** What one piece of every line costs, with the sales of the shop or without. The pieces of a match are priced together. */
+  const unitsOf = (sale: boolean): number[] => {
+    const units = baseLines.map(({ v, fixedUnit, match }) =>
+      fixedUnit !== undefined ? fixedUnit : sale ? shopPriceOf(v, apart({ match }) ? { ...storeSales, percent: 0 } : storeSales) : v.price);
+    for (const match of new Set(baseLines.flatMap((b) => b.match ?? []))) {
+      const at = baseLines.flatMap((b, i) => (b.match === match ? [i] : []));
+      glowUnits(at.map((i) => units[i]), match.percent).forEach((u, k) => { units[at[k]] = u; });
+    }
+    return units;
+  };
+  const shopUnits = unitsOf(true), plainUnits = unitsOf(false);
 
   const build = (o: Opts) => {
+    const units = o.sale ? shopUnits : plainUnits;
     const lines: QuoteLine[] = baseLines.map((base, at) => {
       const { v, quantity, fixedUnit, bundleName, packs: chosenPacks, match } = base;
-      const unitPrice = unitOf(base, o.sale);
+      const unitPrice = units[at];
       // the gift box of a match goes on its first piece: one box for all of them
       const box = match?.pack && baseLines[at - 1]?.match !== match ? match.pack : undefined;
       // free-above rule (same function the product page uses)
@@ -327,7 +342,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
       quantity,
       listPrice: v.price,
       unitPrice,
-      shopPrice: unitOf(base, true),
+      shopPrice: shopUnits[at],
       costPrice: v.costPrice,
       inventory: v.inventory,
       bundleName,
@@ -362,8 +377,8 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
         if (r.type !== "PERCENT" && r.type !== "FIXED") continue;
         if (forOffers < r.minAmount) continue;
         if (r.minItems > 0 && itemCount < r.minItems) continue; // e.g. "buy 5 pieces, get 25% off"
-        const d = Math.min(forOffers, r.type === "FIXED" ? r.value : (forOffers * r.value) / 100);
-        if (d > ruleDiscount) { ruleDiscount = round(d); ruleName = L(input.lang ?? "en", r.name, r.nameAr); ruleNameEn = r.name; }
+        const d = floorDiscount(subtotal, Math.min(forOffers, r.type === "FIXED" ? r.value : (forOffers * r.value) / 100));
+        if (d > ruleDiscount) { ruleDiscount = d; ruleName = L(input.lang ?? "en", r.name, r.nameAr); ruleNameEn = r.name; }
       }
       // free gifts: the offer with the highest requirement wins (one offer per order)
       const giftOffers = giftRules
@@ -418,7 +433,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
       } else {
         let d = promo.discountType === "PERCENTAGE" ? (base * promo.discountValue) / 100 : promo.discountValue;
         if (promo.discountType === "PERCENTAGE" && promo.maxDiscount) d = Math.min(d, promo.maxDiscount);
-        promoDiscount = round(Math.min(base, d));
+        promoDiscount = floorDiscount(base, Math.min(base, d));
       }
     }
 
@@ -435,7 +450,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
       for (const r of activeRules) {
         if (r.type !== "SHIP_PERCENT" && r.type !== "SHIP_FIXED") continue;
         if (afterOffers < r.minAmount || (r.minItems > 0 && itemCount < r.minItems)) continue;
-        const d = round(Math.min(cityFee, r.type === "SHIP_FIXED" ? r.value : (cityFee * r.value) / 100));
+        const d = floorDiscount(cityFee, Math.min(cityFee, r.type === "SHIP_FIXED" ? r.value : (cityFee * r.value) / 100));
         if (d > shippingDiscount) { shippingDiscount = d; shippingRuleName = L(input.lang ?? "en", r.name, r.nameAr); shippingRuleNameEn = r.name; }
       }
     }
@@ -495,11 +510,11 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
 
   const matches: Quote["matches"] = {};
   const counted = new Set<Match>(); // the same match can be in the cart twice (for two people)
-  for (const b of baseLines) {
-    if (!b.match || (matches[b.match.key] && !counted.has(b.match))) continue;
-    counted.add(b.match);
-    matches[b.match.key] = { percent: b.match.percent, price: round((matches[b.match.key]?.price ?? 0) + unitOf(b, opts.sale)) };
-  }
+  baseLines.forEach(({ match }, at) => {
+    if (!match || (matches[match.key] && !counted.has(match))) return;
+    counted.add(match);
+    matches[match.key] = { percent: match.percent, price: round((matches[match.key]?.price ?? 0) + (opts.sale ? shopUnits : plainUnits)[at]) };
+  });
 
   // ---- deposit: matched on the order amount WITHOUT shipping (after discounts)
   const orderAmount = round(r.subtotal - r.ruleDiscount - r.promoDiscount);
@@ -544,6 +559,7 @@ export async function quoteOrder(input: QuoteInput, t?: TFunction): Promise<Quot
     giftNotWithPromo: r.giftNotWithPromo,
     freeItem: r.freeItem,
     matches,
+    bundles: bundlePrices,
     applied,
   };
 }

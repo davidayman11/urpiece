@@ -6,7 +6,7 @@ import Image from "next/image";
 import Rays from "@/components/store/Rays";
 import { useCartStore } from "@/lib/store/cart";
 import { formatPrice } from "@/lib/utils";
-import { bundlePrice } from "@/lib/bundles";
+import { bundleKey, bundlePrice } from "@/lib/bundles";
 import { L } from "@/lib/localize";
 import { useT, useLang, Txt } from "@/components/store/TextsProvider";
 
@@ -60,10 +60,9 @@ export default function BundleBuyBox({
     const selections: Record<string, string> = {};
     if (isPick) picked.forEach((p) => { selections[p.it.id] = choice[p.it.id]; });
     else bundle.items.forEach((it) => { if (!it.fixedVariantId) selections[it.id] = choice[it.id]; });
-    const key = Object.entries(selections).sort().map(([k, v]) => `${k}:${v}`).join(",");
     addItem({
       productId: "bundle",
-      variantId: `${bundle.id}|${key}`,
+      variantId: bundleKey(bundle.id, selections),
       productName: bundle.name,
       productNameAr: bundle.nameAr || undefined,
       variantName: picked.map((p) => `${p.it.productName}${p.v?.name && p.it.variants.length > 1 ? ` (${p.v.name})` : ""}`).join(" + "),

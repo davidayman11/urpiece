@@ -37,6 +37,8 @@ export const glowTexts: TextDef[] = [
   { key: "glow.think.all", group: G, label: "Spin — While it spins — all colors", default: "Curating your match…" },
   { key: "glow.think.budget", group: G, label: "Spin — While it spins — second line", default: "Matching pieces to your budget…" },
   { key: "glow.result.title", group: G, label: "Spin — Results — heading", default: "Your Curated Match" },
+  { key: "glow.won.self", group: G, label: "Spin — Results — unlocked, For Myself ({percent})", default: "You have unlocked {percent}% off your match! ✨" },
+  { key: "glow.won.gift", group: G, label: "Spin — Results — unlocked, A Gift", default: "You have unlocked Free Premium Packaging! 🎁" },
   { key: "glow.tab", group: G, label: "Spin — Results — tab of a spin ({n})", default: "Spin {n}" },
   { key: "glow.tab.saved", group: G, label: "Spin — Results — tab with the saved matches", default: "Saved" },
   { key: "glow.saved.empty", group: G, label: "Spin — Results — nothing saved yet", default: "Tap the heart on a match to keep it here." },

@@ -1,32 +1,40 @@
+import { salePrice } from "@/lib/pricing";
+
 /** Pure bundle maths, shared by the server (real prices) and the browser (live preview). */
 
 export type BundlePriceType = "FIXED" | "PERCENT";
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-/** Bundle price for a given sum of regular prices. Never more than the regular total. */
+/**
+ * Bundle price for a given sum of regular prices. Never more than the regular total.
+ * A % off is rounded down like every other discount; a price typed by the admin stays exactly as typed.
+ */
 export function bundlePrice(type: string, value: number, listTotal: number): number {
-  const raw = type === "PERCENT" ? listTotal * (1 - Math.min(100, Math.max(0, value)) / 100) : value;
-  return round(Math.max(0, Math.min(listTotal, raw)));
+  return type === "PERCENT" ? salePrice(listTotal, value) : round(Math.max(0, Math.min(listTotal, value)));
 }
 
+/** A bundle with these options, as the cart and the price check call it */
+export const bundleKey = (bundleId: string, selections?: Record<string, string> | null) =>
+  `${bundleId}|${Object.entries(selections ?? {}).sort().map(([k, v]) => `${k}:${v}`).join(",")}`;
+
 /**
- * Split a bundle price across its items in proportion to their regular prices.
- * The rounding remainder goes on the first item so the parts add up exactly.
+ * Split a price across its items in proportion to their regular prices, so that the parts add up exactly.
+ * The parts are multiples of 5 EGP too when the price is one (whole pounds if that would leave an item with nothing).
  */
 export function allocateBundle(listPrices: number[], bundleTotal: number): number[] {
   const sum = listPrices.reduce((a, b) => a + b, 0);
-  if (listPrices.length === 0) return [];
-  if (sum <= 0) {
-    const even = round(bundleTotal / listPrices.length);
-    const out = listPrices.map(() => even);
-    out[0] = round(out[0] + (bundleTotal - even * listPrices.length));
-    return out;
+  for (const step of [5, 1, 0.01]) {
+    const units = bundleTotal / step;
+    if (Math.abs(units - Math.round(units)) > 1e-6) continue;
+    const shares = listPrices.map((p) => (sum > 0 ? (p / sum) * units : units / listPrices.length));
+    const parts = shares.map((s) => Math.floor(s + 1e-9));
+    const left = Math.round(units) - parts.reduce((a, b) => a + b, 0);
+    // what is left goes to the parts that lost the most by rounding down
+    shares.map((s, i) => ({ i, lost: s - parts[i] })).sort((a, b) => b.lost - a.lost).slice(0, left).forEach(({ i }) => parts[i]++);
+    if (step === 0.01 || parts.every((p, i) => p > 0 || listPrices[i] <= 0)) return parts.map((p) => round(p * step));
   }
-  const out = listPrices.map((p) => round((p * bundleTotal) / sum));
-  const diff = round(bundleTotal - out.reduce((a, b) => a + b, 0));
-  out[0] = round(out[0] + diff);
-  return out;
+  return listPrices.map(() => 0); // (not reached: every price fits one of the steps)
 }
 
 export interface BundleViewItem {

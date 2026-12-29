@@ -1,15 +1,26 @@
 export type SaleType = "PERCENT" | "FIXED";
 
 /**
+ * The one rule for every price with a discount in it, on the whole site: rounded down to the nearest 5 EGP
+ * (523.65 -> 520, 528.90 -> 525). Under 5 EGP it keeps its whole pounds, so rounding alone never makes something free.
+ */
+export function floorPrice(price: number): number {
+  const p = Math.max(0, Math.round(price * 100) / 100); // cents first: a sum that comes out as 524.9999999 is 525
+  return p < 5 ? Math.floor(p) : Math.floor(p / 5) * 5;
+}
+/** A discount of `amount` on a total: what really comes off, so that what is left follows the rule above */
+export const floorDiscount = (total: number, amount: number): number =>
+  amount > 0 ? Math.round((total - floorPrice(total - amount)) * 100) / 100 : 0;
+
+/**
  * Price after a per-product sale. `value` is a percentage (0-100) when
  * type is PERCENT, or an amount in EGP taken off each unit when FIXED.
- * (Stored in the Product.salePercent column, which holds either.)
+ * (Stored in the Product.salePercent column, which holds either.) Rounded down with floorPrice.
  */
 export function salePrice(price: number, value: number | null | undefined, type: string | null | undefined = "PERCENT"): number {
   const v = Math.max(0, value || 0);
   if (!v) return price;
-  if (type === "FIXED") return Math.max(0, Math.round((price - v) * 100) / 100);
-  return Math.round(price * (100 - Math.min(100, v))) / 100;
+  return floorPrice(type === "FIXED" ? price - v : (price * (100 - Math.min(100, v))) / 100);
 }
 
 /** Short badge text like "-20%" or "-50 EGP". Empty when there is no sale. */

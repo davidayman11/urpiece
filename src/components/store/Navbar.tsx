@@ -1,22 +1,113 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCartStore } from "@/lib/store/cart";
 import LanguageSwitch from "@/components/store/LanguageSwitch";
 import Rays from "@/components/store/Rays";
 import RichText from "@/components/RichText";
 import { useT, Txt } from "@/components/store/TextsProvider";
+import { isOutside, type HeaderItem } from "@/lib/header-links";
 
-const NAV_LINKS: [string, string][] = [
-  ["nav.menu.home", "/"],
-  ["nav.menu.shop", "/shop"],
-  ["nav.menu.bundles", "/bundles"],
-  ["nav.menu.about", "/about"],
-  ["nav.menu.contact", "/contact"],
-  ["nav.menu.orders", "/orders"],
-];
+/** Which of these links is the page the visitor is on */
+function useCurrent(links: HeaderItem[]): (href: string) => boolean {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const exact = (href: string) => {
+    const [path, query] = href.split("#")[0].split("?");
+    return !!query && path === pathname && [...new URLSearchParams(query)].every(([k, v]) => params.get(k) === v);
+  };
+  return (href) => {
+    if (isOutside(href) || href.startsWith("#")) return false;
+    const [path, query] = href.split("#")[0].split("?");
+    if (query) return exact(href);
+    if (path === "/") return pathname === "/";
+    // "Shop" is not the current page while "Rings" has a link of its own and is open
+    if (links.some((l) => exact(l.href) && l.href.startsWith(`${path}?`))) return false;
+    return pathname === path || pathname.startsWith(`${path}/`) || (path === "/bundles" && pathname.startsWith("/bundle/")) || (path === "/shop" && pathname.startsWith("/product/"));
+  };
+}
+
+/** One link of the header, on a computer and in the phone menu */
+function HeaderLink({ item, current, className, onClick, children }: { item: HeaderItem; current: boolean; className: string; onClick?: () => void; children?: React.ReactNode }) {
+  const t = useT();
+  const props = { className, onClick, "aria-current": current ? ("page" as const) : undefined, ...(item.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {}) };
+  const inside = children ?? <HeaderLabel item={item} />;
+  const words = item.newTab ? <>{inside}<span className="sr-only"> ({t("nav.newTab")})</span></> : inside;
+  return isOutside(item.href) ? <a href={item.href} {...props}>{words}</a> : <Link href={item.href} {...props}>{words}</Link>;
+}
+const HeaderLabel = ({ item }: { item: HeaderItem }) => (item.k ? <Txt k={item.k} /> : <>{item.label}</>);
+
+const GAP = 28; // px between two links
+
+/** The links on a computer. The ones that don't fit next to the logo move into a "More" menu, so any number of them works. */
+function DesktopLinks({ links, isOn }: { links: HeaderItem[]; isOn: (href: string) => boolean }) {
+  const t = useT();
+  const box = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  const [{ fits, width }, setRow] = useState<{ fits: number; /** of the ones that fit (undefined = all of them) */ width?: number }>({ fits: links.length });
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const [at, setAt] = useState(pathname);
+  if (at !== pathname) { setAt(pathname); setOpen(false); } // another page: the menu closes
+
+  useEffect(() => {
+    if (!box.current || !row.current) return;
+    const measure = () => {
+      const room = box.current?.clientWidth ?? 0;
+      if (!room) return; // a phone: the row is hidden
+      const widths = [...(row.current?.children ?? [])].map((c) => c.getBoundingClientRect().width);
+      const button = (more.current?.getBoundingClientRect().width ?? 60) + GAP;
+      const upTo = (n: number) => widths.slice(0, n).reduce((a, b) => a + b + GAP, -GAP);
+      let n = widths.length;
+      if (upTo(n) > room + 0.5) do n--; while (n > 0 && upTo(n) > room - button);
+      const next = n === widths.length ? { fits: n } : { fits: n, width: Math.ceil(Math.max(0, upTo(n))) + 9 }; // (+ its padding)
+      setRow((old) => (old.fits === next.fits && old.width === next.width ? old : next));
+    };
+    const seen = new ResizeObserver(measure);
+    seen.observe(box.current);
+    for (const c of row.current.children) seen.observe(c); // the font arrived, or a text changed
+    return () => seen.disconnect();
+  }, [links]);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => { if (!(e.target instanceof Node) || !box.current?.contains(e.target)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); more.current?.focus(); } };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("focusin", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("focusin", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+
+  const rest = links.slice(fits);
+  return (
+    <div ref={box} className="nav-box hidden lg:flex">
+      <nav ref={row} className="nav-row" style={{ width }} aria-label={t("nav.brand")}>
+        {links.map((l, i) => (
+          <span key={l.id} inert={i >= fits} className={i >= fits ? "invisible" : undefined}>
+            <HeaderLink item={l} current={isOn(l.href)} className={l.look === "button" ? "btn nav-btn" : "nav-link"} />
+          </span>
+        ))}
+      </nav>
+      <div className={rest.length ? "nav-more" : "nav-more is-off"} inert={rest.length === 0}>
+        <button ref={more} type="button" className="nav-link" aria-expanded={open} aria-controls="nav-more" onClick={() => setOpen((x) => !x)}>
+          <Txt k="nav.more" />
+          <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></svg>
+        </button>
+        {open && rest.length > 0 && (
+          <ul id="nav-more" className="nav-more-list">
+            {rest.map((l) => (
+              <li key={l.id}><HeaderLink item={l} current={isOn(l.href)} onClick={() => setOpen(false)} className={l.look === "button" ? "btn nav-btn" : "nav-link"} /></li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const BAG = Array.from({ length: 12 }, (_, i) => {
   const a = ((i * 30 - 90) * Math.PI) / 180, to = i % 2 ? 20 : 21.4;
@@ -56,18 +147,18 @@ function Bag({ freeMin }: { freeMin: number }) {
   );
 }
 
-export default function Navbar({ tagline = "", customerName = "", hasBundles = false, freeMin = 0, collections = [] }: { /** links under "Collections" in the phone menu, picked in Admin > Pages > Site Settings */ collections?: { href: string; label: string }[]; tagline?: string; customerName?: string; hasBundles?: boolean; freeMin?: number }) {
+export default function Navbar({ links, tagline = "", customerName = "", freeMin = 0, collections = [] }: { /** Admin > Header Navigation */ links: HeaderItem[]; /** links under "Collections" in the phone menu, picked in Admin > Pages > Site Settings */ collections?: { href: string; label: string }[]; tagline?: string; customerName?: string; freeMin?: number }) {
   const t = useT();
   const router = useRouter();
-  const pathname = usePathname();
+  const isOn = useCurrent(links);
+  const desktop = useMemo(() => links.filter((l) => l.where !== "phone"), [links]);
+  const phone = links.filter((l) => l.where !== "desktop");
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQ, setSearchQ] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const links = NAV_LINKS.filter(([, href]) => href !== "/bundles" || hasBundles);
-  const isOn = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href) || (href === "/bundles" && pathname.startsWith("/bundle/")) || (href === "/shop" && pathname.startsWith("/product/")));
 
   const closeSearch = () => { setSearchOpen(false); setSearchQ(""); };
   const submitSearch = (e: React.FormEvent) => {
@@ -101,17 +192,13 @@ export default function Navbar({ tagline = "", customerName = "", hasBundles = f
   return (
     <>
       <header data-font-area="menu" style={{ top: "var(--announce-h, 0px)", viewTransitionName: "site-header" }} className="fixed inset-x-0 z-50 bg-[var(--cream)] text-[var(--dark)]">
-        <div className="max-w-[84rem] mx-auto h-[60px] px-2.5 md:px-6 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <div className="flex items-center">
+        <div className="max-w-[84rem] mx-auto h-[60px] px-2.5 md:px-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 lg:gap-6">
+          <div className="flex items-center min-w-0">
             <button ref={openerRef} onClick={() => setMenuOpen(true)} className={`${iconBtn} lg:hidden`} aria-label={t("nav.openMenu")} aria-expanded={menuOpen}>
               {/* three rays of the mark instead of three bars */}
               <svg className="flip-rtl" width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><path d="M1 8h20M1 5 17 1M1 11l16 4" /></svg>
             </button>
-            <nav className="hidden lg:flex items-center gap-7" aria-label={t("nav.brand")}>
-              {links.filter(([, href]) => href !== "/" && href !== "/orders").map(([k, href]) => (
-                <Link key={href} href={href} aria-current={isOn(href) ? "page" : undefined} className="nav-link"><Txt k={k} /></Link>
-              ))}
-            </nav>
+            <DesktopLinks links={desktop} isOn={isOn} />
           </div>
 
           <Link href="/" className="justify-self-center py-2" aria-label={t("nav.brand")}>
@@ -168,13 +255,15 @@ export default function Navbar({ tagline = "", customerName = "", hasBundles = f
             <button ref={closeRef} onClick={closeMenu} className={iconBtn} aria-label={t("nav.closeMenu")}>{cross}</button>
           </div>
           <nav className="px-6 pt-3 pb-6 flex flex-col">
-            {links.map(([k, href]) => (
-              <Link key={href} href={href} onClick={closeMenu} aria-current={isOn(href) ? "page" : undefined} className="font-serif text-[2.35rem] leading-[1.32] w-fit">
-                <span className="relative">
-                  <Txt k={k} />
-                  {isOn(href) && <Rays key={String(menuOpen)} grow="load" inner={0.5} reach={0.42} />}
+            {phone.map((l) => l.look === "button" ? (
+              <HeaderLink key={l.id} item={l} current={isOn(l.href)} onClick={closeMenu} className="btn my-2.5 w-fit max-w-full" />
+            ) : (
+              <HeaderLink key={l.id} item={l} current={isOn(l.href)} onClick={closeMenu} className="font-serif text-[2.35rem] leading-[1.32] w-fit max-w-full">
+                <span className="relative break-words">
+                  <HeaderLabel item={l} />
+                  {isOn(l.href) && <Rays key={String(menuOpen)} grow="load" inner={0.5} reach={0.42} />}
                 </span>
-              </Link>
+              </HeaderLink>
             ))}
           </nav>
           <div className="px-6 py-5 bg-[var(--cream-dark)] mt-auto">

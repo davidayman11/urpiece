@@ -197,6 +197,7 @@ export default function CheckoutPage() {
   // the free piece is listed at its usual price: it is taken off in its own line below the items
   const unit = (i: CartItem) => {
     if (i.glow) return matchOf(i, quote?.matches)?.price ?? i.price;
+    if (i.bundleId) return quote?.bundles?.[i.variantId] ?? i.price;
     const l = quote?.lines.find((x) => x.variantId === i.variantId && !x.bundleName && !x.gift);
     return l ? l.freeItemPrice ?? l.unitPrice : i.price;
   };

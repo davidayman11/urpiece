@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useCartStore, toQuoteItems, piecesIn, ownPiecesIn, freeRowOf } from "@/lib/store/cart";
 import type { Quote } from "@/lib/pricing-engine";
+import { floorDiscount } from "@/lib/pricing";
 import { formatPrice } from "@/lib/utils";
 import { givenGifts } from "@/lib/gift-options";
 import { GiftPicker, GiftProgress, giftLabel } from "@/components/store/GiftOffer";
@@ -31,7 +32,7 @@ export default function CartPage() {
   }, []);
 
   // the server knows today's prices, which piece is free with "cheapest item free", and which gifts can be picked
-  const [offer, setOffer] = useState<Pick<Quote, "freeItem" | "gift"> | null>(null);
+  const [offer, setOffer] = useState<Pick<Quote, "freeItem" | "gift" | "ruleDiscount" | "ruleName"> | null>(null);
   const [checked, setChecked] = useState<typeof items | null>(null); // the cart that answer was for
   const freeItem = offer?.freeItem ?? null;
   useEffect(() => {
@@ -50,7 +51,7 @@ export default function CartPage() {
           const { gifts: had } = useCartStore.getState();
           const keep = q?.gift ? givenGifts({ ...q.gift, auto: false }, had).map((g) => g.variantId) : [];
           if (q && keep.length !== had.length) setGifts(keep);
-          if (q) setPrices(Object.fromEntries(q.lines.filter((l) => !l.bundleName && !l.gift).map((l) => [l.variantId, l.shopPrice])), q.matches);
+          if (q) setPrices({ ...Object.fromEntries(q.lines.filter((l) => !l.bundleName && !l.gift).map((l) => [l.variantId, l.shopPrice])), ...q.bundles }, q.matches);
         })
         .catch(() => {
           if (cancelled) return;
@@ -103,7 +104,11 @@ export default function CartPage() {
   // the piece that is free right now (only while the cart still qualifies)
   const freeRow = freeItem && goals.some((r) => r.type === "CHEAPEST" && reached(r)) ? freeRowOf(items, freeItem) : undefined;
   const freeAmount = freeRow && freeItem ? freeItem.amount : 0;
-  const payTotal = cartTotal - freeAmount;
+  // the discount on the whole order, as checkout will take it off. While a changed cart is being checked, the same rule is worked out here
+  const orderRules = freeRow ? [] : hints.filter((r) => (r.type === "PERCENT" || r.type === "FIXED") && reached(r));
+  const guess = () => Math.max(...orderRules.map((r) => floorDiscount(cartTotal, Math.min(offersTotal, r.type === "FIXED" ? r.value : (offersTotal * r.value) / 100))));
+  const orderOff = orderRules.length === 0 || !offer?.ruleDiscount ? 0 : checked === items ? Math.min(cartTotal, offer.ruleDiscount) : guess();
+  const payTotal = cartTotal - freeAmount - orderOff;
   const pieceName = (i: (typeof items)[number], id?: string) => { const p = i.glow?.pieces.find((x) => x.variantId === id); return p ? L(lang, p.name, p.nameAr) : ""; };
   // the free gift offer this cart reached (only while it still qualifies), and the gifts the customer gets from it
   const giftGoal = goals.find((r) => r.type === "GIFT" && r.id === offer?.gift?.ruleId && reached(r));
@@ -232,6 +237,7 @@ export default function CartPage() {
             )}
             <dl className="mt-7 space-y-2 text-base text-[var(--dark-muted)]">
               <div className="flex justify-between"><dt><Txt k="cart.summary.subtotal" /></dt><dd className="tabular-nums text-[var(--dark)]">{formatPrice(cartTotal)}</dd></div>
+              {orderOff > 0 && <div className="flex justify-between gap-4 text-green-800"><dt className="min-w-0 break-words">{offer?.ruleName || <Txt k="checkout.confirm.discount" />}</dt><dd className="tabular-nums shrink-0">−{formatPrice(orderOff)}</dd></div>}
               {freeAmount > 0 && <div className="flex justify-between text-green-800"><dt><Txt k="cart.summary.freeItem" /></dt><dd className="tabular-nums">−{formatPrice(freeAmount)}</dd></div>}
               {packTotal > 0 && <div className="flex justify-between"><dt><Txt k="cart.summary.packaging" /></dt><dd className="tabular-nums text-[var(--dark)]">{formatPrice(packTotal)}</dd></div>}
               <div className="flex justify-between gap-4"><dt><Txt k="cart.summary.shipping" /></dt><dd className="text-end">{free ? <Txt k="cart.summary.free" /> : <Txt k="cart.summary.calculatedAtCheckout" />}</dd></div>

@@ -12,8 +12,9 @@ const PAGES = [
 
 /** Where a button leads: the fixed pages, plus whatever collections and bundles the shop has right now. */
 export default function DestinationSelect({
-  value, onChange, targets, products = [], placeholder = "— Select a destination page —",
+  id, value, onChange, targets, products = [], placeholder = "— Select a destination page —",
 }: {
+  id?: string;
   value: string;
   onChange: (value: string) => void;
   targets: LinkTargets;
@@ -34,7 +35,7 @@ export default function DestinationSelect({
 
   return (
     <div>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full border border-gray-200 rounded px-3 py-2 text-sm">
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="w-full border border-gray-200 rounded px-3 py-2 text-sm">
         <option value="">{placeholder}</option>
         {lost && <option value={value}>{hidden ? `${hidden.label} (hidden now)` : gone ? `${value} (no longer exists)` : value}</option>}
         {groups.map((g) => (
